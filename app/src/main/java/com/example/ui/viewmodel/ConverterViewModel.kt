@@ -2,7 +2,10 @@ package com.example.ui.viewmodel
 
 import androidx.compose.ui.text.TextRange
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.UserPreferencesRepository
 import com.example.domain.ConversionEntry
+import com.example.domain.CustomUnitSpec
 import com.example.domain.MeasurementUnit
 import com.example.domain.UnitCategory
 import com.example.domain.UnitConverterEngine
@@ -10,6 +13,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.math.BigDecimal
+import java.math.MathContext
+import java.math.RoundingMode
+import kotlin.math.abs
 
 enum class UnitPickerTarget {
     FROM, TO
@@ -26,13 +34,46 @@ data class ConverterUiState(
     val formulaSummary: String = "",
     val allConversions: List<ConversionEntry> = emptyList(),
     val pickerTarget: UnitPickerTarget? = null,
-    val showAllConversions: Boolean = false
+    val showAllConversions: Boolean = false,
+    val customCurrencyRates: Map<String, Double> = emptyMap(),
+    val isRateEditorOpen: Boolean = false,
+    val customUnits: List<CustomUnitSpec> = emptyList(),
+    val isCustomUnitDialogOpen: Boolean = false
 )
 
-class ConverterViewModel : ViewModel() {
+class ConverterViewModel(
+    private val preferencesRepository: UserPreferencesRepository? = null
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(recompute(ConverterUiState()))
     val uiState: StateFlow<ConverterUiState> = _uiState.asStateFlow()
+
+    init {
+        if (preferencesRepository != null) {
+            viewModelScope.launch {
+                preferencesRepository.preferencesFlow.collect { prefs ->
+                    _uiState.update { state ->
+                        val available = UnitConverterEngine.resolveUnits(
+                            state.selectedCategory,
+                            prefs.customCurrencyRates,
+                            prefs.customUnits
+                        )
+                        val (defFrom, defTo) = UnitConverterEngine.defaultPair(state.selectedCategory)
+                        val nextFrom = available.firstOrNull { it.id == state.fromUnit.id } ?: defFrom
+                        val nextTo = available.firstOrNull { it.id == state.toUnit.id } ?: defTo
+                        recompute(
+                            state.copy(
+                                customCurrencyRates = prefs.customCurrencyRates,
+                                customUnits = prefs.customUnits,
+                                fromUnit = nextFrom,
+                                toUnit = nextTo
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
 
     fun selectCategory(category: UnitCategory) {
         val (defaultFrom, defaultTo) = UnitConverterEngine.defaultPair(category)
@@ -45,6 +86,107 @@ class ConverterViewModel : ViewModel() {
                     pickerTarget = null
                 )
             )
+        }
+    }
+
+    fun setInputFromCalculator(value: Double) {
+        if (!value.isFinite()) return
+        val clean = if (value == -0.0 || abs(value) < 1e-15) 0.0 else value
+        val formatted = if (clean == 0.0) {
+            "0"
+        } else {
+            val plain = BigDecimal.valueOf(clean)
+                .round(MathContext(10, RoundingMode.HALF_UP))
+                .stripTrailingZeros()
+                .toPlainString()
+            if (plain.length <= 16) plain else {
+                BigDecimal.valueOf(clean)
+                    .round(MathContext(7, RoundingMode.HALF_UP))
+                    .stripTrailingZeros()
+                    .toString()
+                    .take(16)
+            }
+        }
+        _uiState.update { state ->
+            recompute(
+                state.copy(
+                    inputText = formatted,
+                    inputSelection = TextRange(formatted.length)
+                )
+            )
+        }
+    }
+
+    fun openRateEditor() {
+        _uiState.update { it.copy(isRateEditorOpen = true) }
+    }
+
+    fun dismissRateEditor() {
+        _uiState.update { it.copy(isRateEditorOpen = false) }
+    }
+
+    fun saveCurrencyRate(currencyId: String, ratePerUsd: Double) {
+        if (currencyId == "usd" || !ratePerUsd.isFinite() || ratePerUsd <= 0.0) return
+        _uiState.update { state ->
+            val updatedRates = state.customCurrencyRates + (currencyId to ratePerUsd)
+            recompute(state.copy(customCurrencyRates = updatedRates))
+        }
+        preferencesRepository?.let { repo ->
+            viewModelScope.launch { repo.setCustomCurrencyRate(currencyId, ratePerUsd) }
+        }
+    }
+
+    fun resetCurrencyRates() {
+        _uiState.update { state ->
+            recompute(state.copy(customCurrencyRates = emptyMap()))
+        }
+        preferencesRepository?.let { repo ->
+            viewModelScope.launch { repo.resetCurrencyRates() }
+        }
+    }
+
+    fun openCustomUnitDialog() {
+        _uiState.update { it.copy(isCustomUnitDialogOpen = true) }
+    }
+
+    fun dismissCustomUnitDialog() {
+        _uiState.update { it.copy(isCustomUnitDialogOpen = false) }
+    }
+
+    fun saveCustomUnit(
+        name: String,
+        symbol: String,
+        multiplier: Double,
+        referenceUnit: MeasurementUnit
+    ): Boolean {
+        val state = _uiState.value
+        val factor = UnitConverterEngine.factorToBaseFromReference(
+            referenceUnit = referenceUnit,
+            multiplier = multiplier,
+            customCurrencyRates = state.customCurrencyRates
+        ) ?: return false
+
+        val cleanName = name.trim()
+        val cleanSym = symbol.trim()
+        if (cleanName.isEmpty() || cleanSym.isEmpty()) return false
+
+        _uiState.update { it.copy(isCustomUnitDialogOpen = false) }
+        preferencesRepository?.let { repo ->
+            viewModelScope.launch {
+                repo.saveCustomUnit(
+                    categoryName = state.selectedCategory.name,
+                    name = cleanName,
+                    symbol = cleanSym,
+                    factorToBase = factor
+                )
+            }
+        }
+        return true
+    }
+
+    fun deleteCustomUnit(unitId: String) {
+        preferencesRepository?.let { repo ->
+            viewModelScope.launch { repo.deleteCustomUnit(unitId) }
         }
     }
 
@@ -197,12 +339,13 @@ class ConverterViewModel : ViewModel() {
 
     private fun recompute(state: ConverterUiState): ConverterUiState {
         val numeric = state.inputText.toDoubleOrNull() ?: 0.0
-        val converted = UnitConverterEngine.convert(numeric, state.fromUnit, state.toUnit)
+        val rates = state.customCurrencyRates
+        val converted = UnitConverterEngine.convert(numeric, state.fromUnit, state.toUnit, rates)
         return state.copy(
             convertedRaw = converted,
             convertedFormatted = UnitConverterEngine.formatConvertedValue(converted),
-            formulaSummary = UnitConverterEngine.formulaSummary(state.fromUnit, state.toUnit),
-            allConversions = UnitConverterEngine.convertToAll(numeric, state.fromUnit)
+            formulaSummary = UnitConverterEngine.formulaSummary(state.fromUnit, state.toUnit, rates),
+            allConversions = UnitConverterEngine.convertToAll(numeric, state.fromUnit, rates, state.customUnits)
         )
     }
 }

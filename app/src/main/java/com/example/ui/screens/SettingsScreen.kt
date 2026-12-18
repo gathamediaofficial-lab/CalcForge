@@ -5,6 +5,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,23 +23,29 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Functions
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Subscript
 import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.outlined.ViewWeek
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,7 +56,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -56,10 +63,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.StartupTabPreference
 import com.example.domain.AngleMode
+import com.example.ui.components.MinimalDropdownOption
+import com.example.ui.components.MinimalDropdownSelector
 import com.example.ui.theme.LocalCalcColors
 import com.example.ui.viewmodel.CalculatorUiState
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     calcState: CalculatorUiState,
@@ -67,10 +78,14 @@ fun SettingsScreen(
     onToggleAngleMode: () -> Unit,
     onToggleScientificDefault: () -> Unit,
     onToggleHaptics: () -> Unit,
+    onToggleNaturalDisplay: () -> Unit,
+    onSelectStartupTab: (StartupTabPreference) -> Unit,
+    onToggleVisibleBottomTab: (StartupTabPreference) -> Unit,
+    onResetVisibleBottomTabs: () -> Unit,
+    onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val calcColors = LocalCalcColors.current
-    val uriHandler = LocalUriHandler.current
     var showPrivacyDialog by remember { mutableStateOf(false) }
 
     LazyColumn(
@@ -81,15 +96,36 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Text(
-                text = stringResource(R.string.settings_title).uppercase(),
-                style = MaterialTheme.typography.titleMedium.copy(
-                    letterSpacing = 1.6.sp,
-                    fontWeight = FontWeight.Bold
-                ),
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(top = 4.dp)
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (onBack != null) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("settings_back_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.cd_close),
+                            tint = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+                }
+                Text(
+                    text = stringResource(R.string.settings_title).uppercase(),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        letterSpacing = 1.6.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            }
         }
 
         // Section 1: Preferences
@@ -145,9 +181,9 @@ fun SettingsScreen(
                             onClick = onToggleAngleMode,
                             shape = RoundedCornerShape(50),
                             color = calcColors.sciKeyContainer,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.4f)),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                             modifier = Modifier
-                                .heightIn(min = 40.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("settings_angle_mode_pill")
                         ) {
                             Box(
@@ -188,6 +224,192 @@ fun SettingsScreen(
                         onCheckedChange = { onToggleHaptics() },
                         testTag = "settings_haptics_switch"
                     )
+
+                    HorizontalDivider(color = calcColors.subtleDivider)
+
+                    SettingSwitchRow(
+                        icon = Icons.Outlined.Subscript,
+                        title = stringResource(R.string.settings_natural_display),
+                        subtitle = stringResource(R.string.settings_natural_display_sub),
+                        checked = calcState.naturalDisplayEnabled,
+                        onCheckedChange = { onToggleNaturalDisplay() },
+                        testTag = "settings_natural_display_switch"
+                    )
+
+                    HorizontalDivider(color = calcColors.subtleDivider)
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            SettingIconBadge(Icons.Outlined.Home)
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.settings_startup_tab),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_startup_tab_sub),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        val tabLabels = mapOf(
+                            StartupTabPreference.CALCULATOR to stringResource(R.string.startup_tab_calculator),
+                            StartupTabPreference.CONVERTER to stringResource(R.string.startup_tab_converter),
+                            StartupTabPreference.TOOLS to stringResource(R.string.startup_tab_tools),
+                            StartupTabPreference.SOLVER to stringResource(R.string.startup_tab_solver),
+                            StartupTabPreference.HISTORY to stringResource(R.string.startup_tab_history)
+                        )
+                        val enabledStartupOptions = StartupTabPreference.entries.filter {
+                            it in calcState.visibleBottomTabs
+                        }.ifEmpty { listOf(StartupTabPreference.CALCULATOR) }
+                        val safeStartup = if (calcState.startupTab in enabledStartupOptions) {
+                            calcState.startupTab
+                        } else {
+                            enabledStartupOptions.first()
+                        }
+                        MinimalDropdownSelector(
+                            selectedLabel = tabLabels.getValue(safeStartup),
+                            leadingIcon = Icons.Outlined.Home,
+                            prefix = stringResource(R.string.settings_startup_tab_prefix),
+                            selectedValue = safeStartup,
+                            options = enabledStartupOptions.map { tab ->
+                                MinimalDropdownOption(tab, tabLabels.getValue(tab))
+                            },
+                            onSelect = onSelectStartupTab,
+                            testTag = "settings_startup_tab_dropdown",
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    HorizontalDivider(color = calcColors.subtleDivider)
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                SettingIconBadge(Icons.Outlined.ViewWeek)
+                                Column {
+                                    Text(
+                                        text = stringResource(R.string.settings_bottom_bar_tabs),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.settings_bottom_bar_tabs_sub),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+
+                            if (calcState.visibleBottomTabs.size < StartupTabPreference.entries.size) {
+                                TextButton(
+                                    onClick = onResetVisibleBottomTabs,
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("settings_bottom_bar_reset")
+                                ) {
+                                    Text(stringResource(R.string.settings_bottom_bar_reset))
+                                }
+                            }
+                        }
+
+                        val shortTabLabels = mapOf(
+                            StartupTabPreference.CALCULATOR to stringResource(R.string.nav_calculator),
+                            StartupTabPreference.CONVERTER to stringResource(R.string.nav_converter),
+                            StartupTabPreference.TOOLS to stringResource(R.string.nav_tools),
+                            StartupTabPreference.SOLVER to stringResource(R.string.nav_solver),
+                            StartupTabPreference.HISTORY to stringResource(R.string.nav_history)
+                        )
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            StartupTabPreference.entries.forEach { tab ->
+                                val isVisible = tab in calcState.visibleBottomTabs
+                                val isLastActive = isVisible && calcState.visibleBottomTabs.size <= 1
+                                Surface(
+                                    onClick = { if (!isLastActive) onToggleVisibleBottomTab(tab) },
+                                    shape = RoundedCornerShape(50),
+                                    color = if (isVisible) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant
+                                    },
+                                    border = BorderStroke(
+                                        width = 1.dp,
+                                        color = if (isVisible) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.outlineVariant
+                                        }
+                                    ),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .heightIn(min = 48.dp)
+                                        .testTag("settings_bottom_tab_${tab.name.lowercase()}")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        if (isVisible) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Check,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onPrimary,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = shortTabLabels.getValue(tab),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = if (isVisible) {
+                                                MaterialTheme.colorScheme.onPrimary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = stringResource(
+                                R.string.settings_bottom_bar_count,
+                                calcState.visibleBottomTabs.size,
+                                StartupTabPreference.entries.size
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }
@@ -322,30 +544,6 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-
-                    Button(
-                        onClick = { uriHandler.openUri("https://github.com/gathamediaofficial-lab/CalcForge") },
-                        shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("settings_github_update_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.settings_check_updates),
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
                 }
             }
         }

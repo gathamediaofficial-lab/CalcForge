@@ -19,19 +19,26 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +46,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,6 +67,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.CalculationHistoryEntity
+import com.example.ui.components.MinimalDropdownOption
+import com.example.ui.components.MinimalDropdownSelector
 import com.example.ui.theme.LocalCalcColors
 import com.example.ui.viewmodel.HistoryFilter
 import com.example.ui.viewmodel.HistoryGroup
@@ -79,10 +89,18 @@ fun HistoryScreen(
     onUseResult: (Double) -> Unit,
     onCopyResult: (String) -> Unit,
     onCopyEquation: (String) -> Unit,
+    onOpenNoteDialog: (CalculationHistoryEntity) -> Unit,
+    onDismissNoteDialog: () -> Unit,
+    onSaveNote: (Long, String) -> Unit,
+    onOpenExportDialog: () -> Unit,
+    onDismissExportDialog: () -> Unit,
+    onShareCsv: () -> Unit,
+    onCopyCsv: () -> Unit,
     onOpenClearDialog: () -> Unit,
     onDismissClearDialog: () -> Unit,
     onClearUnpinned: () -> Unit,
     onClearAll: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val timeFormatter = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
@@ -134,84 +152,131 @@ fun HistoryScreen(
                 }
             }
 
-            if (state.totalCount > 0) {
+            var historyMenuExpanded by remember { mutableStateOf(false) }
+            Box {
                 IconButton(
-                    onClick = onOpenClearDialog,
+                    onClick = { historyMenuExpanded = true },
                     modifier = Modifier
                         .size(48.dp)
-                        .testTag("history_clear_button")
+                        .testTag("history_more_menu")
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.DeleteSweep,
-                        contentDescription = stringResource(R.string.cd_clear_history),
-                        tint = MaterialTheme.colorScheme.error
+                        imageVector = Icons.Outlined.MoreVert,
+                        contentDescription = stringResource(R.string.action_more_options),
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                DropdownMenu(
+                    expanded = historyMenuExpanded,
+                    onDismissRequest = { historyMenuExpanded = false },
+                    modifier = Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    if (state.totalCount > 0) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.history_export_csv)) },
+                            leadingIcon = {
+                                Icon(Icons.Outlined.FileDownload, contentDescription = null)
+                            },
+                            onClick = {
+                                historyMenuExpanded = false
+                                onOpenExportDialog()
+                            },
+                            modifier = Modifier.testTag("history_export_csv_button")
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = stringResource(R.string.cd_clear_history),
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Outlined.DeleteSweep,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            },
+                            onClick = {
+                                historyMenuExpanded = false
+                                onOpenClearDialog()
+                            },
+                            modifier = Modifier.testTag("history_clear_button")
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.nav_settings)) },
+                        leadingIcon = {
+                            Icon(Icons.Outlined.Settings, contentDescription = null)
+                        },
+                        onClick = {
+                            historyMenuExpanded = false
+                            onOpenSettings()
+                        },
+                        modifier = Modifier.testTag("history_settings_button")
                     )
                 }
             }
         }
 
-        // Search field
-        OutlinedTextField(
-            value = state.searchQuery,
-            onValueChange = onSearchQueryChanged,
-            placeholder = {
-                Text(
-                    text = stringResource(R.string.history_search_hint),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Outlined.Search,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            },
-            trailingIcon = {
-                if (state.searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { onSearchQueryChanged("") }) {
-                        Icon(
-                            imageVector = Icons.Outlined.Close,
-                            contentDescription = stringResource(R.string.cd_close)
-                        )
-                    }
-                }
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("history_search_input")
-        )
-
-        // Filter chips
+        // Combined Search field + Filter dropdown row (saves vertical space)
         Row(
             modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            val filters = listOf(
-                HistoryFilter.ALL to stringResource(R.string.history_filter_all),
-                HistoryFilter.PINNED to stringResource(R.string.history_filter_pinned),
-                HistoryFilter.SCIENTIFIC to stringResource(R.string.history_filter_scientific)
+            OutlinedTextField(
+                value = state.searchQuery,
+                onValueChange = onSearchQueryChanged,
+                placeholder = {
+                    Text(
+                        text = stringResource(R.string.history_search_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Outlined.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                trailingIcon = {
+                    if (state.searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { onSearchQueryChanged("") }) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = stringResource(R.string.cd_close)
+                            )
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("history_search_input")
             )
-            filters.forEach { (filterType, label) ->
-                val selected = state.filter == filterType
-                FilterChip(
-                    selected = selected,
-                    onClick = { onFilterSelected(filterType) },
-                    label = {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.primary
-                    ),
-                    modifier = Modifier.testTag("history_filter_${filterType.name.lowercase()}")
-                )
+
+            val filterLabel = when (state.filter) {
+                HistoryFilter.ALL -> stringResource(R.string.history_filter_all)
+                HistoryFilter.PINNED -> stringResource(R.string.history_filter_pinned)
+                HistoryFilter.SCIENTIFIC -> stringResource(R.string.history_filter_scientific)
             }
+            MinimalDropdownSelector(
+                selectedLabel = filterLabel,
+                selectedValue = state.filter,
+                options = listOf(
+                    MinimalDropdownOption(HistoryFilter.ALL, stringResource(R.string.history_filter_all)),
+                    MinimalDropdownOption(HistoryFilter.PINNED, stringResource(R.string.history_filter_pinned)),
+                    MinimalDropdownOption(HistoryFilter.SCIENTIFIC, stringResource(R.string.history_filter_scientific))
+                ),
+                onSelect = onFilterSelected,
+                testTag = "history_filter_dropdown"
+            )
         }
 
         if (state.groupedEntries.isNotEmpty()) {
@@ -262,6 +327,7 @@ fun HistoryScreen(
                             onReuseExpression = { onReuseExpression(entry.expression) },
                             onUseResult = { onUseResult(entry.rawResult) },
                             onTogglePin = { onTogglePin(entry.id) },
+                            onEditNote = { onOpenNoteDialog(entry) },
                             onCopyResult = {
                                 recentlyCopiedId = entry.id
                                 onCopyResult(entry.result)
@@ -309,6 +375,116 @@ fun HistoryScreen(
             }
         )
     }
+    state.editingNoteEntry?.let { entry ->
+        var noteDraft by remember(entry.id) { mutableStateOf(entry.note) }
+        AlertDialog(
+            onDismissRequest = onDismissNoteDialog,
+            title = {
+                Text(
+                    if (entry.note.isBlank()) {
+                        stringResource(R.string.history_add_label)
+                    } else {
+                        stringResource(R.string.history_edit_label)
+                    }
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "${entry.expression} = ${entry.result}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    OutlinedTextField(
+                        value = noteDraft,
+                        onValueChange = { if (it.length <= 64) noteDraft = it },
+                        placeholder = { Text(stringResource(R.string.history_label_hint)) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("history_note_input")
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { onSaveNote(entry.id, noteDraft) },
+                    modifier = Modifier.testTag("history_note_save")
+                ) {
+                    Text(stringResource(R.string.action_save))
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (entry.note.isNotBlank()) {
+                        TextButton(
+                            onClick = { onSaveNote(entry.id, "") },
+                            modifier = Modifier.testTag("history_note_clear")
+                        ) {
+                            Text(
+                                text = stringResource(R.string.history_clear_label),
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                    TextButton(onClick = onDismissNoteDialog) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                }
+            }
+        )
+    }
+
+    if (state.isExportDialogOpen) {
+        val visibleCount = state.groupedEntries.values.sumOf { it.size }
+        AlertDialog(
+            onDismissRequest = onDismissExportDialog,
+            title = { Text(stringResource(R.string.history_export_csv)) },
+            text = {
+                Text(
+                    text = stringResource(R.string.history_export_csv_desc, visibleCount),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDismissExportDialog()
+                        onShareCsv()
+                    },
+                    modifier = Modifier.testTag("confirm_share_csv")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Share,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.history_share_csv))
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = onDismissExportDialog) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                    TextButton(
+                        onClick = {
+                            onDismissExportDialog()
+                            onCopyCsv()
+                        },
+                        modifier = Modifier.testTag("confirm_copy_csv")
+                    ) {
+                        Text(stringResource(R.string.history_copy_csv))
+                    }
+                }
+            }
+        )
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -320,6 +496,7 @@ private fun HistoryEntryCard(
     onReuseExpression: () -> Unit,
     onUseResult: () -> Unit,
     onTogglePin: () -> Unit,
+    onEditNote: () -> Unit,
     onCopyResult: () -> Unit,
     onCopyEquation: () -> Unit,
     onDelete: () -> Unit
@@ -419,6 +596,23 @@ private fun HistoryEntryCard(
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
+                        onClick = onEditNote,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("history_label_${entry.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.Label,
+                            contentDescription = stringResource(R.string.history_add_label),
+                            tint = if (entry.note.isNotBlank()) {
+                                MaterialTheme.colorScheme.secondary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    IconButton(
                         onClick = onTogglePin,
                         modifier = Modifier
                             .size(48.dp)
@@ -446,6 +640,35 @@ private fun HistoryEntryCard(
                             contentDescription = stringResource(R.string.cd_delete_item),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            if (entry.note.isNotBlank()) {
+                Surface(
+                    onClick = onEditNote,
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.testTag("history_note_chip_${entry.id}")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.Label,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = entry.note,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -490,6 +713,7 @@ private fun HistoryEntryCard(
                     color = copyPillContainer,
                     border = BorderStroke(1.dp, copyPillContent.copy(alpha = 0.3f)),
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
                         .heightIn(min = 38.dp)
                         .testTag("history_copy_${entry.id}")
                 ) {
@@ -524,6 +748,7 @@ private fun HistoryEntryCard(
                     shape = RoundedCornerShape(50),
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
                         .heightIn(min = 38.dp)
                         .testTag("history_copy_eq_${entry.id}")
                 ) {
@@ -546,6 +771,7 @@ private fun HistoryEntryCard(
                     shape = RoundedCornerShape(50),
                     color = MaterialTheme.colorScheme.primaryContainer,
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
                         .heightIn(min = 38.dp)
                         .testTag("history_use_result_${entry.id}")
                 ) {

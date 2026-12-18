@@ -85,27 +85,37 @@ object DateCalculatorEngine {
         val rawDays = (later - earlier) / millisPerDay
         val totalDays = rawDays + if (includeEndDate) 1L else 0L
 
-        // Exact calendar breakdown (years, months, days)
+        // Exact calendar breakdown (years, months, days) guaranteeing non-negative components
         val startCal = Calendar.getInstance(utcZone).apply { timeInMillis = earlier }
         val endCal = Calendar.getInstance(utcZone).apply {
             timeInMillis = later
             if (includeEndDate) add(Calendar.DAY_OF_MONTH, 1)
         }
 
-        var years = endCal.get(Calendar.YEAR) - startCal.get(Calendar.YEAR)
-        var months = endCal.get(Calendar.MONTH) - startCal.get(Calendar.MONTH)
-        var days = endCal.get(Calendar.DAY_OF_MONTH) - startCal.get(Calendar.DAY_OF_MONTH)
-
-        if (days < 0) {
-            val prevMonthCal = endCal.clone() as Calendar
-            prevMonthCal.add(Calendar.MONTH, -1)
-            days += prevMonthCal.getActualMaximum(Calendar.DAY_OF_MONTH)
-            months--
+        val cursorCal = (startCal.clone() as Calendar)
+        var years = 0
+        while (true) {
+            val nextYear = cursorCal.clone() as Calendar
+            nextYear.add(Calendar.YEAR, 1)
+            if (!nextYear.after(endCal)) {
+                years++
+                cursorCal.add(Calendar.YEAR, 1)
+            } else {
+                break
+            }
         }
-        if (months < 0) {
-            months += 12
-            years--
+        var months = 0
+        while (true) {
+            val nextMonth = cursorCal.clone() as Calendar
+            nextMonth.add(Calendar.MONTH, 1)
+            if (!nextMonth.after(endCal)) {
+                months++
+                cursorCal.add(Calendar.MONTH, 1)
+            } else {
+                break
+            }
         }
+        val days = ((endCal.timeInMillis - cursorCal.timeInMillis) / millisPerDay).toInt().coerceAtLeast(0)
 
         // Fast O(1) weekday & weekend count
         val fullWeeks = totalDays / 7L

@@ -25,6 +25,8 @@ class HistoryRepository(private val dao: CalculationHistoryDao) {
 
     suspend fun togglePin(id: Long) = dao.togglePin(id)
 
+    suspend fun updateNote(id: Long, note: String) = dao.updateNote(id, note)
+
     suspend fun deleteById(id: Long) = dao.deleteById(id)
 
     suspend fun clearUnpinned() = dao.clearUnpinned()

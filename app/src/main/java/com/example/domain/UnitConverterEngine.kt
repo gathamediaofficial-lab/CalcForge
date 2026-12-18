@@ -46,13 +46,22 @@ enum class UnitCategory(
     VISCOSITY("Dynamic Viscosity", "Viscosity", UnitGroup.CHEMISTRY)
 }
 
+data class CustomUnitSpec(
+    val id: String,
+    val categoryName: String,
+    val name: String,
+    val symbol: String,
+    val factorToBase: Double
+)
+
 data class MeasurementUnit(
     val id: String,
     val name: String,
     val symbol: String,
     val category: UnitCategory,
     val toBase: (Double) -> Double,
-    val fromBase: (Double) -> Double
+    val fromBase: (Double) -> Double,
+    val isCustom: Boolean = false
 )
 
 data class ConversionEntry(
@@ -91,6 +100,29 @@ object UnitConverterEngine {
         category = UnitCategory.CURRENCY,
         toBase = { it / ratePerUsd },
         fromBase = { it * ratePerUsd }
+    )
+
+    val defaultCurrencyRates: Map<String, Double> = linkedMapOf(
+        "usd" to 1.0,
+        "eur" to 0.92,
+        "gbp" to 0.79,
+        "inr" to 84.40,
+        "jpy" to 154.0,
+        "cny" to 7.24,
+        "cad" to 1.39,
+        "aud" to 1.53,
+        "chf" to 0.88,
+        "sgd" to 1.34,
+        "aed" to 3.6725,
+        "krw" to 1395.0,
+        "brl" to 5.78,
+        "mxn" to 20.15,
+        "sar" to 3.75,
+        "zar" to 18.10,
+        "sek" to 10.85,
+        "nzd" to 1.69,
+        "hkd" to 7.78,
+        "try" to 34.45
     )
 
     val unitsByCategory: Map<UnitCategory, List<MeasurementUnit>> = mapOf(
@@ -384,17 +416,90 @@ object UnitConverterEngine {
         }
     }
 
-    fun convert(value: Double, from: MeasurementUnit, to: MeasurementUnit): Double {
+    fun factorToBaseFromReference(
+        referenceUnit: MeasurementUnit,
+        multiplier: Double,
+        customCurrencyRates: Map<String, Double> = emptyMap()
+    ): Double? {
+        if (referenceUnit.category == UnitCategory.TEMPERATURE || !multiplier.isFinite() || multiplier <= 0.0) {
+            return null
+        }
+        val effectiveRef = resolveUnit(referenceUnit, customCurrencyRates)
+        val unitBase = effectiveRef.toBase(1.0)
+        val factor = multiplier * unitBase
+        return if (factor.isFinite() && factor > 0.0) factor else null
+    }
+
+    fun resolveUnits(
+        category: UnitCategory,
+        customCurrencyRates: Map<String, Double> = emptyMap(),
+        customUnits: List<CustomUnitSpec> = emptyList()
+    ): List<MeasurementUnit> {
+        val base = unitsByCategory[category].orEmpty()
+        val resolvedBuiltIn = if (category != UnitCategory.CURRENCY || customCurrencyRates.isEmpty()) {
+            base
+        } else {
+            base.map { unit ->
+                val override = customCurrencyRates[unit.id]
+                if (unit.id != "usd" && override != null && override.isFinite() && override > 0.0) {
+                    currencyUnit(unit.id, unit.name, unit.symbol, override)
+                } else {
+                    unit
+                }
+            }
+        }
+        if (category == UnitCategory.TEMPERATURE || customUnits.isEmpty()) return resolvedBuiltIn
+        val customMapped = customUnits
+            .filter { it.categoryName == category.name && it.factorToBase.isFinite() && it.factorToBase > 0.0 }
+            .map { spec ->
+                linearUnit(
+                    id = spec.id,
+                    name = spec.name,
+                    symbol = spec.symbol,
+                    category = category,
+                    factorToBase = spec.factorToBase
+                ).copy(isCustom = true)
+            }
+        return resolvedBuiltIn + customMapped
+    }
+
+    private fun resolveUnit(
+        unit: MeasurementUnit,
+        customCurrencyRates: Map<String, Double>
+    ): MeasurementUnit {
+        if (unit.isCustom || unit.category != UnitCategory.CURRENCY || unit.id == "usd") return unit
+        val override = customCurrencyRates[unit.id]
+        return if (override != null && override.isFinite() && override > 0.0) {
+            currencyUnit(unit.id, unit.name, unit.symbol, override)
+        } else {
+            unit
+        }
+    }
+
+    fun convert(
+        value: Double,
+        from: MeasurementUnit,
+        to: MeasurementUnit,
+        customCurrencyRates: Map<String, Double> = emptyMap()
+    ): Double {
         if (from.id == to.id) return value
-        val base = from.toBase(value)
-        val result = to.fromBase(base)
+        val effectiveFrom = resolveUnit(from, customCurrencyRates)
+        val effectiveTo = resolveUnit(to, customCurrencyRates)
+        val base = effectiveFrom.toBase(value)
+        val result = effectiveTo.fromBase(base)
         return if (abs(result) < 1e-15) 0.0 else result
     }
 
-    fun convertToAll(value: Double, from: MeasurementUnit): List<ConversionEntry> {
-        val units = unitsByCategory[from.category].orEmpty()
-        return units.filter { it.id != from.id }.map { target ->
-            val converted = convert(value, from, target)
+    fun convertToAll(
+        value: Double,
+        from: MeasurementUnit,
+        customCurrencyRates: Map<String, Double> = emptyMap(),
+        customUnits: List<CustomUnitSpec> = emptyList()
+    ): List<ConversionEntry> {
+        val units = resolveUnits(from.category, customCurrencyRates, customUnits)
+        val effectiveFrom = resolveUnit(from, customCurrencyRates)
+        return units.filter { it.id != effectiveFrom.id }.map { target ->
+            val converted = convert(value, effectiveFrom, target, customCurrencyRates)
             ConversionEntry(
                 unit = target,
                 formattedValue = formatConvertedValue(converted),
@@ -403,8 +508,12 @@ object UnitConverterEngine {
         }
     }
 
-    fun formulaSummary(from: MeasurementUnit, to: MeasurementUnit): String {
-        val oneToTarget = convert(1.0, from, to)
+    fun formulaSummary(
+        from: MeasurementUnit,
+        to: MeasurementUnit,
+        customCurrencyRates: Map<String, Double> = emptyMap()
+    ): String {
+        val oneToTarget = convert(1.0, from, to, customCurrencyRates)
         return "1 ${from.symbol} = ${formatConvertedValue(oneToTarget)} ${to.symbol}"
     }
 

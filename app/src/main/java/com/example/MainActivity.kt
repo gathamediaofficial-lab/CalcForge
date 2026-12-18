@@ -20,6 +20,7 @@ import com.example.ui.theme.CalcForgeTheme
 import com.example.ui.viewmodel.CalculatorViewModel
 import com.example.ui.viewmodel.ConverterViewModel
 import com.example.ui.viewmodel.HistoryViewModel
+import com.example.ui.viewmodel.SolverViewModel
 import com.example.ui.viewmodel.ToolsViewModel
 
 class MainActivity : ComponentActivity() {
@@ -43,9 +44,11 @@ class MainActivity : ComponentActivity() {
                     modelClass.isAssignableFrom(CalculatorViewModel::class.java) ->
                         CalculatorViewModel(historyRepository, preferencesRepository) as T
                     modelClass.isAssignableFrom(ConverterViewModel::class.java) ->
-                        ConverterViewModel() as T
+                        ConverterViewModel(preferencesRepository) as T
                     modelClass.isAssignableFrom(ToolsViewModel::class.java) ->
                         ToolsViewModel() as T
+                    modelClass.isAssignableFrom(SolverViewModel::class.java) ->
+                        SolverViewModel() as T
                     modelClass.isAssignableFrom(HistoryViewModel::class.java) ->
                         HistoryViewModel(historyRepository) as T
                     else -> throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")
@@ -57,6 +60,7 @@ class MainActivity : ComponentActivity() {
             val calculatorViewModel: CalculatorViewModel = viewModel(factory = viewModelFactory)
             val converterViewModel: ConverterViewModel = viewModel(factory = viewModelFactory)
             val toolsViewModel: ToolsViewModel = viewModel(factory = viewModelFactory)
+            val solverViewModel: SolverViewModel = viewModel(factory = viewModelFactory)
             val historyViewModel: HistoryViewModel = viewModel(factory = viewModelFactory)
 
             val calcState by calculatorViewModel.uiState.collectAsStateWithLifecycle()
@@ -78,6 +82,7 @@ class MainActivity : ComponentActivity() {
                     calculatorViewModel = calculatorViewModel,
                     converterViewModel = converterViewModel,
                     toolsViewModel = toolsViewModel,
+                    solverViewModel = solverViewModel,
                     historyViewModel = historyViewModel
                 )
             }

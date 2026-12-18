@@ -19,6 +19,7 @@ import kotlin.math.ln
 import kotlin.math.log10
 import kotlin.math.log2
 import kotlin.math.pow
+import kotlin.math.roundToLong
 import kotlin.math.sin
 import kotlin.math.sinh
 import kotlin.math.sqrt
@@ -38,57 +39,111 @@ sealed class EvalResult {
  * Recursive-descent scientific expression parser and evaluator.
  * Supports:
  * - Basic ops: +, -, ×, ÷, mod, ^ (right-associative)
- * - Implicit multiplication: 2π, 2(3+4), (1+2)(3+4), 3sin(30), 2√9
+ * - Implicit multiplication: 2π, 2x, 2(3+4), (1+2)(3+4), 3sin(30), 2√9
  * - Contextual percentage: 200+10% -> 220, 50% -> 0.5
  * - Unary +/-, postfix factorial ! (with Lanczos gamma for non-integers)
  * - Functions: sin, cos, tan, asin, acos, atan, sinh, cosh, tanh, ln, log, log2, sqrt, cbrt, abs, exp
- * - Constants: π, e, Ans
- * - Auto-closing trailing parentheses for smooth live preview
+ * - Combinatorics: nCr(n,r), nPr(n,r)
+ * - Constants: π, e, Ans, φ, c₀, g₀, G₀, hₚ, e₀, Nₐ, R₀, kᵦ
+ * - Variable x for 2D graphing via pre-compiled expressions
  */
 object MathEvaluator {
 
-    private sealed class Token {
+    sealed class Token {
         data class Number(val value: Double) : Token()
         data class Func(val name: String) : Token()
         data class Const(val name: String) : Token()
+        data class Variable(val name: String) : Token()
         data class Op(val symbol: String) : Token()
         data object LParen : Token()
         data object RParen : Token()
+        data object Comma : Token()
         data object Factorial : Token()
         data object Percent : Token()
+    }
+
+    class CompiledExpression internal constructor(
+        private val tokens: List<Token>,
+        private val angleMode: AngleMode,
+        private val lastAnswer: Double
+    ) {
+        fun evaluateAt(x: Double): Double? {
+            return try {
+                val parser = Parser(tokens, angleMode, lastAnswer, mapOf("x" to x))
+                val v = parser.parseExpression()
+                if (parser.hasRemaining() || v.isNaN() || v.isInfinite()) null else v
+            } catch (_: Exception) {
+                null
+            }
+        }
     }
 
     private val scientificIndicators = listOf(
         "sin", "cos", "tan", "asin", "acos", "atan",
         "sinh", "cosh", "tanh", "ln", "log", "√", "∛",
-        "^", "!", "π", "e", "abs", "mod", "exp"
+        "^", "!", "π", "e", "abs", "mod", "exp", "ncr", "npr",
+        "φ", "c₀", "g₀", "G₀", "hₚ", "e₀", "Nₐ", "R₀", "kᵦ"
     )
 
     fun isScientificExpression(expression: String): Boolean {
         val lower = expression.lowercase(Locale.US)
         return scientificIndicators.any { indicator ->
             if (indicator == "e") {
-                // Match standalone constant 'e' (not scientific notation like 1E-5)
-                Regex("(?<![0-9a-zA-Z])e(?![a-zA-Z])").containsMatchIn(expression)
+                Regex("(?<![0-9a-zA-Z])e(?![a-zA-Z₀])").containsMatchIn(expression)
             } else {
-                lower.contains(indicator)
+                lower.contains(indicator.lowercase(Locale.US))
             }
+        }
+    }
+
+    fun containsVariableX(expression: String, assignedVariables: Set<String> = emptySet()): Boolean {
+        val hasLowerX = Regex("(?<![a-zA-Z])x(?![a-zA-Z])").containsMatchIn(expression)
+        if (hasLowerX) return true
+        if ("X" !in assignedVariables) {
+            return Regex("(?<![a-zA-Z])X(?![a-zA-Z])").containsMatchIn(expression)
+        }
+        return false
+    }
+
+    fun compileForGraph(
+        expression: String,
+        angleMode: AngleMode = AngleMode.RAD,
+        lastAnswer: Double = 0.0
+    ): CompiledExpression? {
+        val trimmed = expression.trim()
+        if (trimmed.isEmpty()) return null
+        return try {
+            val rawTokens = tokenize(trimmed)
+            if (rawTokens.isEmpty()) return null
+            val tokens = insertImplicitMultiplication(balanceParentheses(rawTokens))
+            // Validate parse at x = 1.0 or 0.5 to catch syntax errors early
+            val testParser = Parser(tokens, angleMode, lastAnswer, mapOf("x" to 0.5))
+            try {
+                testParser.parseExpression()
+                if (testParser.hasRemaining()) return null
+            } catch (_: ArithmeticException) {
+                // Domain error at x=0.5 (e.g., sqrt(x-2)) is still syntactically valid
+            }
+            CompiledExpression(tokens, angleMode, lastAnswer)
+        } catch (_: Exception) {
+            null
         }
     }
 
     fun evaluate(
         expression: String,
         angleMode: AngleMode = AngleMode.DEG,
-        lastAnswer: Double = 0.0
+        lastAnswer: Double = 0.0,
+        variables: Map<String, Double> = emptyMap()
     ): EvalResult {
         val trimmed = expression.trim()
         if (trimmed.isEmpty()) return EvalResult.Error("")
 
         return try {
-            val rawTokens = tokenize(trimmed)
+            val rawTokens = tokenize(trimmed, variables.keys)
             if (rawTokens.isEmpty()) return EvalResult.Error("")
             val tokens = insertImplicitMultiplication(balanceParentheses(rawTokens))
-            val parser = Parser(tokens, angleMode, lastAnswer)
+            val parser = Parser(tokens, angleMode, lastAnswer, variables)
             val result = parser.parseExpression()
             if (parser.hasRemaining()) {
                 return EvalResult.Error("Syntax error")
@@ -110,14 +165,14 @@ object MathEvaluator {
         }
     }
 
-    private fun tokenize(input: String): List<Token> {
+    private fun tokenize(input: String, allowedVariables: Set<String> = emptySet()): List<Token> {
         val tokens = mutableListOf<Token>()
         val s = input
             .replace("×", "*")
             .replace("÷", "/")
             .replace("−", "-")
             .replace("–", "-")
-            .replace(",", "")
+            .replace(";", ",")
             .replace("sin⁻¹", "asin")
             .replace("cos⁻¹", "acos")
             .replace("tan⁻¹", "atan")
@@ -142,7 +197,6 @@ object MathEvaluator {
                         } else if ((ch == 'E' || ch == 'e') && i + 1 < s.length &&
                             (s[i + 1].isDigit() || ((s[i + 1] == '+' || s[i + 1] == '-') && i + 2 < s.length && s[i + 2].isDigit()))
                         ) {
-                            // Scientific notation literal e.g. 1.2E-5
                             i++
                             if (s[i] == '+' || s[i] == '-') i++
                             while (i < s.length && s[i].isDigit()) i++
@@ -164,6 +218,10 @@ object MathEvaluator {
                     tokens.add(Token.RParen)
                     i++
                 }
+                c == ',' -> {
+                    tokens.add(Token.Comma)
+                    i++
+                }
                 c == '+' || c == '-' || c == '*' || c == '/' || c == '^' -> {
                     tokens.add(Token.Op(c.toString()))
                     i++
@@ -180,6 +238,10 @@ object MathEvaluator {
                     tokens.add(Token.Const("pi"))
                     i++
                 }
+                c == 'φ' -> {
+                    tokens.add(Token.Const("φ"))
+                    i++
+                }
                 c == '√' -> {
                     tokens.add(Token.Func("sqrt"))
                     i++
@@ -187,6 +249,11 @@ object MathEvaluator {
                 c == '∛' -> {
                     tokens.add(Token.Func("cbrt"))
                     i++
+                }
+                // Two-character physical constants with subscript markers
+                i + 1 < s.length && PhysicalConstants.bySymbol.containsKey(s.substring(i, i + 2)) -> {
+                    tokens.add(Token.Const(s.substring(i, i + 2)))
+                    i += 2
                 }
                 c.isLetter() -> {
                     val start = i
@@ -197,14 +264,39 @@ object MathEvaluator {
                     when (val lower = word.lowercase(Locale.US)) {
                         "mod" -> tokens.add(Token.Op("mod"))
                         "pi" -> tokens.add(Token.Const("pi"))
-                        "e" -> tokens.add(Token.Const("e"))
+                        "e" -> {
+                            if (word == "E" && "E" in allowedVariables) {
+                                tokens.add(Token.Variable("E"))
+                            } else {
+                                tokens.add(Token.Const("e"))
+                            }
+                        }
                         "ans" -> tokens.add(Token.Const("ans"))
+                        "phi" -> tokens.add(Token.Const("φ"))
+                        "x" -> {
+                            if (word == "X" && "X" in allowedVariables) {
+                                tokens.add(Token.Variable("X"))
+                            } else {
+                                tokens.add(Token.Variable("x"))
+                            }
+                        }
                         "sin", "cos", "tan",
                         "asin", "acos", "atan",
                         "sinh", "cosh", "tanh",
                         "ln", "log", "log2",
-                        "sqrt", "cbrt", "abs", "exp" -> tokens.add(Token.Func(lower))
-                        else -> throw IllegalArgumentException("Unknown symbol: $word")
+                        "sqrt", "cbrt", "abs", "exp",
+                        "ncr", "npr", "comb", "perm" -> tokens.add(Token.Func(lower))
+                        else -> {
+                            if (word.length == 1 && word[0] in 'A'..'Z') {
+                                tokens.add(Token.Variable(word))
+                            } else if (word.length == 1 && word[0] in 'a'..'z' && word.uppercase(Locale.US) in allowedVariables) {
+                                tokens.add(Token.Variable(word.uppercase(Locale.US)))
+                            } else if (word.length >= 2 && word.all { it in 'A'..'Z' }) {
+                                word.forEach { ch -> tokens.add(Token.Variable(ch.toString())) }
+                            } else {
+                                throw IllegalArgumentException("Unknown symbol: $word")
+                            }
+                        }
                     }
                 }
                 else -> throw IllegalArgumentException("Unexpected character: $c")
@@ -233,9 +325,11 @@ object MathEvaluator {
             if (out.isNotEmpty()) {
                 val prev = out.last()
                 val prevCanMultiply = prev is Token.Number || prev is Token.Const ||
-                    prev is Token.RParen || prev is Token.Factorial || prev is Token.Percent
+                    prev is Token.Variable || prev is Token.RParen ||
+                    prev is Token.Factorial || prev is Token.Percent
                 val currCanBeMultiplied = current is Token.LParen || current is Token.Func ||
-                    current is Token.Const || (current is Token.Number && (prev is Token.RParen || prev is Token.Const || prev is Token.Factorial || prev is Token.Percent))
+                    current is Token.Const || current is Token.Variable ||
+                    (current is Token.Number && (prev is Token.RParen || prev is Token.Const || prev is Token.Variable || prev is Token.Factorial || prev is Token.Percent))
                 if (prevCanMultiply && currCanBeMultiplied) {
                     out.add(Token.Op("*"))
                 }
@@ -248,7 +342,8 @@ object MathEvaluator {
     private class Parser(
         private val tokens: List<Token>,
         private val angleMode: AngleMode,
-        private val lastAnswer: Double
+        private val lastAnswer: Double,
+        private val variables: Map<String, Double>
     ) {
         private var pos = 0
 
@@ -278,21 +373,20 @@ object MathEvaluator {
         }
 
         private fun isNextTermDirectPercent(): Boolean {
-            // Detects simple pattern like "+ 10%" for intuitive calculator percentage behavior
             val t0 = tokens.getOrNull(pos)
             val t1 = tokens.getOrNull(pos + 1)
             val t2 = tokens.getOrNull(pos + 2)
             return t0 is Token.Number && t1 is Token.Percent &&
-                (t2 == null || t2 is Token.RParen || (t2 is Token.Op && (t2.symbol == "+" || t2.symbol == "-")))
+                (t2 == null || t2 is Token.RParen || t2 is Token.Comma || (t2 is Token.Op && (t2.symbol == "+" || t2.symbol == "-")))
         }
 
         private fun parseTerm(): Double {
-            var left = parsePower()
+            var left = parseUnary()
             while (true) {
                 val op = peek()
                 if (op is Token.Op && (op.symbol == "*" || op.symbol == "/" || op.symbol == "mod")) {
                     consume()
-                    val right = parsePower()
+                    val right = parseUnary()
                     left = when (op.symbol) {
                         "*" -> left * right
                         "/" -> {
@@ -313,11 +407,11 @@ object MathEvaluator {
         }
 
         private fun parsePower(): Double {
-            val base = parseUnary()
+            val base = parsePostfix()
             val next = peek()
             return if (next is Token.Op && next.symbol == "^") {
                 consume()
-                val exponent = parsePower() // Right-associative
+                val exponent = parseUnary()
                 if (base < 0.0 && exponent != exponent.toLong().toDouble()) {
                     throw ArithmeticException("Domain error")
                 }
@@ -337,7 +431,7 @@ object MathEvaluator {
                 consume()
                 return -parseUnary()
             }
-            return parsePostfix()
+            return parsePower()
         }
 
         private fun parsePostfix(): Double {
@@ -371,8 +465,17 @@ object MathEvaluator {
                         "pi" -> PI
                         "e" -> Math.E
                         "ans" -> lastAnswer
-                        else -> throw IllegalArgumentException("Unknown constant")
+                        else -> PhysicalConstants.bySymbol[token.name]
+                            ?: throw IllegalArgumentException("Unknown constant")
                     }
+                }
+                is Token.Variable -> {
+                    consume()
+                    variables[token.name]
+                        ?: throw IllegalArgumentException(
+                            if (token.name == "x") "Use Plot to evaluate 'x'"
+                            else "Variable '${token.name}' is not set"
+                        )
                 }
                 is Token.LParen -> {
                     consume()
@@ -385,6 +488,24 @@ object MathEvaluator {
                 }
                 is Token.Func -> {
                     consume()
+                    if (token.name in setOf("ncr", "npr", "comb", "perm")) {
+                        if (peek() !is Token.LParen) {
+                            throw IllegalArgumentException("Use ${token.name}(n,r)")
+                        }
+                        consume()
+                        val n = parseExpression()
+                        if (peek() !is Token.Comma) {
+                            throw IllegalArgumentException("Separate n,r with ','")
+                        }
+                        consume()
+                        val r = parseExpression()
+                        if (peek() !is Token.RParen) {
+                            throw IllegalArgumentException("Missing ')'")
+                        }
+                        consume()
+                        return applyCombinatorics(token.name, n, r)
+                    }
+
                     val arg = if (peek() is Token.LParen) {
                         consume()
                         val v = parseExpression()
@@ -399,6 +520,32 @@ object MathEvaluator {
                     applyFunction(token.name, arg)
                 }
                 else -> throw IllegalArgumentException("Unexpected token")
+            }
+        }
+
+        private fun applyCombinatorics(name: String, nVal: Double, rVal: Double): Double {
+            val n = nVal.roundToLong()
+            val r = rVal.roundToLong()
+            if (abs(nVal - n) > 1e-9 || abs(rVal - r) > 1e-9 || n < 0 || r < 0 || r > n) {
+                throw ArithmeticException("Domain error")
+            }
+            if (n > 170) throw ArithmeticException("Overflow")
+            return when (name) {
+                "npr", "perm" -> {
+                    var res = 1.0
+                    for (k in 0 until r) {
+                        res *= (n - k).toDouble()
+                    }
+                    res
+                }
+                else -> {
+                    val effectiveR = minOf(r, n - r)
+                    var res = 1.0
+                    for (k in 1..effectiveR) {
+                        res = res * (n - effectiveR + k).toDouble() / k.toDouble()
+                    }
+                    res
+                }
             }
         }
 
@@ -419,13 +566,16 @@ object MathEvaluator {
                     if (abs(res) < 1e-15) 0.0 else res
                 }
                 "tan" -> {
+                    val rad = toRadians(arg)
                     if (angleMode == AngleMode.DEG) {
                         val mod180 = ((arg % 180.0) + 180.0) % 180.0
                         if (abs(mod180 - 90.0) < 1e-9) {
                             throw ArithmeticException("Undefined")
                         }
+                    } else if (abs(cos(rad)) < 1e-12) {
+                        throw ArithmeticException("Undefined")
                     }
-                    val res = tan(toRadians(arg))
+                    val res = tan(rad)
                     if (abs(res) < 1e-15) 0.0 else res
                 }
                 "asin" -> {

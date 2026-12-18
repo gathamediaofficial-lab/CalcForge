@@ -1,71 +1,71 @@
 package com.example.ui.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 private val CalcForgeDarkColorScheme = darkColorScheme(
-    primary = AmberPrimary,
-    onPrimary = Color.White,
-    primaryContainer = AmberContainerDark,
-    onPrimaryContainer = AmberPrimaryLight,
-    secondary = CyanSecondary,
-    onSecondary = Color(0xFF052028),
-    secondaryContainer = CyanContainerDark,
-    onSecondaryContainer = Color(0xFFA5F3FC),
-    tertiary = EmeraldAccent,
-    onTertiary = Color(0xFF042218),
-    background = ObsidianBackground,
-    onBackground = InkPrimaryDark,
-    surface = ObsidianSurface,
-    onSurface = InkPrimaryDark,
-    surfaceVariant = ObsidianSurfaceVariant,
-    onSurfaceVariant = InkSecondaryDark,
-    surfaceContainerLowest = ObsidianBackground,
-    surfaceContainerLow = ObsidianSurface,
-    surfaceContainer = ObsidianSurfaceVariant,
-    surfaceContainerHigh = ObsidianSurfaceHigh,
-    outline = ObsidianBorder,
-    outlineVariant = Color(0xFF1F2736),
-    error = RoseDanger,
-    onError = Color.White,
+    primary = PureWhite,
+    onPrimary = PureBlack,
+    primaryContainer = Color(0xFF1E1E1E),
+    onPrimaryContainer = PureWhite,
+    secondary = ZincLight,
+    onSecondary = PureBlack,
+    secondaryContainer = Color(0xFF1A1A1A),
+    onSecondaryContainer = PureWhite,
+    tertiary = EmeraldPositiveDark,
+    onTertiary = PureBlack,
+    background = AmoledBackground,
+    onBackground = PureWhite,
+    surface = AmoledSurface,
+    onSurface = PureWhite,
+    surfaceVariant = AmoledSurfaceVariant,
+    onSurfaceVariant = ZincMutedDark,
+    surfaceContainerLowest = AmoledBackground,
+    surfaceContainerLow = AmoledSurface,
+    surfaceContainer = AmoledSurfaceVariant,
+    surfaceContainerHigh = AmoledSurfaceHigh,
+    outline = AmoledBorder,
+    outlineVariant = Color(0xFF1A1A1A),
+    error = RoseDangerDark,
+    onError = PureBlack,
     errorContainer = RoseContainerDark,
-    onErrorContainer = Color(0xFFFFB3C4)
+    onErrorContainer = RoseDangerDark
 )
 
 private val CalcForgeLightColorScheme = lightColorScheme(
-    primary = AmberPrimaryOnLight,
-    onPrimary = Color.White,
-    primaryContainer = AmberContainerLight,
-    onPrimaryContainer = Color(0xFF7A2404),
-    secondary = CyanSecondaryOnLight,
-    onSecondary = Color.White,
-    secondaryContainer = CyanContainerLight,
-    onSecondaryContainer = Color(0xFF054154),
-    tertiary = Color(0xFF059669),
-    onTertiary = Color.White,
-    background = CeramicBackground,
-    onBackground = InkPrimaryLight,
-    surface = CeramicSurface,
-    onSurface = InkPrimaryLight,
-    surfaceVariant = CeramicSurfaceVariant,
-    onSurfaceVariant = InkSecondaryLight,
-    surfaceContainerLowest = Color.White,
-    surfaceContainerLow = CeramicBackground,
-    surfaceContainer = CeramicSurfaceVariant,
-    surfaceContainerHigh = CeramicSurfaceHigh,
-    outline = CeramicBorder,
-    outlineVariant = Color(0xFFE2E8F0),
-    error = RoseDangerOnLight,
-    onError = Color.White,
+    primary = PureBlack,
+    onPrimary = PureWhite,
+    primaryContainer = Color(0xFFEFEFF1),
+    onPrimaryContainer = PureBlack,
+    secondary = ZincDark,
+    onSecondary = PureWhite,
+    secondaryContainer = WhiteSurfaceVariant,
+    onSecondaryContainer = PureBlack,
+    tertiary = EmeraldPositiveLight,
+    onTertiary = PureWhite,
+    background = WhiteBackground,
+    onBackground = PureBlack,
+    surface = WhiteSurface,
+    onSurface = PureBlack,
+    surfaceVariant = WhiteSurfaceVariant,
+    onSurfaceVariant = ZincMutedLight,
+    surfaceContainerLowest = WhiteSurface,
+    surfaceContainerLow = WhiteBackground,
+    surfaceContainer = WhiteSurfaceVariant,
+    surfaceContainerHigh = WhiteSurfaceHigh,
+    outline = WhiteBorder,
+    outlineVariant = Color(0xFFEFEFF1),
+    error = RoseDangerLight,
+    onError = PureWhite,
     errorContainer = RoseContainerLight,
-    onErrorContainer = Color(0xFF881337)
+    onErrorContainer = RoseDangerLight
 )
 
 val CalcForgeShapes = Shapes(

@@ -1,116 +1,126 @@
-# CalcForge 🧮
+# CalcForge 🧮⚡
 
-[![GitHub Repository](https://img.shields.io/badge/GitHub-Repository-blue?logo=github)](https://github.com/gathamediaofficial-lab/CalcForge)
-[![Check for Updates](https://img.shields.io/badge/GitHub-Check_for_Updates-2ea44f?logo=github)](https://github.com/gathamediaofficial-lab/CalcForge/releases)
+**CalcForge** is an all-in-one advanced calculator, interactive function grapher, mathematical solver, and unit conversion suite built natively for Android using **Jetpack Compose** and **Material 3**.
 
-**CalcForge** is a modern, feature-rich Android application designed for scientific calculations, unit conversions, financial planning, date arithmetic, and health tracking. Built using **Jetpack Compose** and **Material 3**, it delivers an intuitive, responsive, and adaptive UI for phones, foldables, and tablets.
-
----
-
-## ✨ Features
-
-### 1. 🔢 Standard & Scientific Calculator
-* **Rich Math Engine:** Supports basic arithmetic, trigonometric functions (`sin`, `cos`, `tan`), logarithmic calculations (`log`, `ln`), powers, roots, factorials, and mathematical constants ($\pi$, $e$).
-* **Live Result Preview:** Real-time preview of calculation results as you type.
-* **Editable Display & Cursor:** Full tap-to-edit cursor movement and selection support.
-* **Scientific Mode:** Expandable scientific panel for advanced calculations.
-
-### 2. 🔄 Unit & Currency Converter
-* Multi-category unit conversion support:
-  * **Length:** Meters, Kilometers, Miles, Feet, Inches, etc.
-  * **Mass / Weight:** Grams, Kilograms, Pounds, Ounces, Tons.
-  * **Temperature:** Celsius, Fahrenheit, Kelvin.
-  * **Area & Volume:** Square meters, Acres, Liters, Gallons, Cubic units.
-  * **Time & Speed:** Seconds, Hours, Days, Km/h, Mph.
-  * **Data Storage:** Bytes, Megabytes, Gigabytes, Terabytes.
-* **Dual Display:** Instant bidirectional conversion.
-
-### 3. 🛠️ Specialized Toolkits & Calculators
-* **Date Calculator:** Calculate difference between dates or add/subtract days.
-* **Health / BMI Calculator:** Calculate BMI, body fat estimation, and health categories.
-* **Loan & EMI Calculator:** Estimate monthly loan repayments, total interest, and total payable amounts.
-* **Tip & Bill Splitter:** Compute tip percentages and split costs evenly among groups.
-* **Discount & Tax Calculator:** Fast calculation of final price after discounts and sales tax.
-
-### 4. 📜 Calculation History
-* **Local Persistence:** Powered by Room Database for fast, offline history storage.
-* **Interactive Entries:** Tap any historical calculation to re-use expression or result in the active calculator.
-* **Management:** Search, filter, copy, and clear calculation history.
-
-### 5. 🎨 Customization & Accessibility
-* **Material 3 Design:** Dynamic color support with light, dark, and system themes.
-* **Adaptive Layouts:** Seamless transition between Navigation Bar (compact screens) and Navigation Rail (expanded screens / tablets).
-* **Haptic Feedback:** Configurable tactile feedback for button presses.
-* **Decimal Precision:** Adjustable decimal display formatting.
+Designed for engineers, students, programmers, finance professionals, and daily users, CalcForge combines scientific rigor with a modern, high-performance user experience.
 
 ---
 
-## 🛠️ Tech Stack & Architecture
+## ✨ Features & Modules
 
-* **Language:** [Kotlin](https://kotlinlang.org/)
-* **UI Toolkit:** [Jetpack Compose](https://developer.android.com/jetpack/compose) with Material 3 components
-* **Architecture Pattern:** MVVM (Model-View-ViewModel) + Clean Domain Layer
-* **Local Database:** [Room Database](https://developer.android.com/training/data-storage/room) with KSP
-* **Preferences:** [Jetpack DataStore](https://developer.android.com/topic/libraries/architecture/datastore)
-* **Asynchronous Programming:** Kotlin Coroutines & `StateFlow`
-* **Build System:** Gradle (Kotlin DSL) with KSP (Kotlin Symbol Processing)
+### 🧮 1. Scientific & Tape Calculator
+- **Natural Math Display**: Live formatted expressions with proper operator hierarchy.
+- **Editable Cursor Display**: Insert, delete, and modify complex expressions effortlessly.
+- **Audit Tape Sheet**: Track full calculation history with instant recall and notes.
+- **Variables & Constants**: Define custom variables (`x`, `y`, `z`, `ans`) and access built-in physical/mathematical constants.
+- **Trigonometry & Modes**: Full support for `DEG`, `RAD`, and `GRAD` angle units, hyperbolic functions, logarithms, and factorials.
+
+### 📈 2. Interactive Function Grapher
+- **Multi-Function Plotting**: Graph multiple 2D equations simultaneously.
+- **Interactive Controls**: Smooth pan, pinch-to-zoom, auto-scaling, and axis grid tracking.
+- **Analysis Tools**: Find function roots, extrema, intercepts, and tangent lines.
+- **Export & Share**: Export high-resolution graph renderings directly to PNG images.
+
+### 📐 3. Advanced Solvers
+- **Calculus & Analysis**: Symbolic and numerical derivatives, definite/indefinite integrals, limits, and Taylor series.
+- **Complex Numbers & Linear Algebra**:
+  - Full complex arithmetic in polar and rectangular forms.
+  - Matrix operations: addition, multiplication, determinants, inverses, transpose, rank, and eigenvalues.
+- **Algebra & Polynomials**: Quadratic/cubic equation solvers, systems of linear equations, and roots.
+- **Statistics**: Mean, median, standard deviation, variance, quartiles, and regression models.
+- **Geometry Solver**: 2D shape areas/perimeters and 3D solid surface areas/volumes with visual parameter guides.
+
+### 🛠️ 4. Specialized Toolsets
+- **Programmer Mode**:
+  - Multi-base support: Hexadecimal (`HEX`), Decimal (`DEC`), Octal (`OCT`), and Binary (`BIN`).
+  - Bitwise operators: `AND`, `OR`, `XOR`, `NOT`, bit shifts (`SHL`, `SHR`, `ROL`, `ROR`).
+  - Adjustable word sizes: 8-bit, 16-bit, 32-bit, and 64-bit signed/unsigned toggle.
+- **Finance & Investment**:
+  - Loan & mortgage amortization schedules.
+  - Compound interest, future value, and inflation calculators.
+  - Interactive investment growth charts.
+- **Retail & Commerce**: Profit margins, markups, discount calculations, break-even analysis, and tip splitting.
+- **Health & Fitness**: BMI, BMR, TDEE, estimated body fat percentage, and macro distribution.
+- **Date & Time Tools**: Date difference, duration calculation, and working day counters.
+
+### 🔄 5. Unit & Currency Converter
+- **Multi-Category Conversion**: Length, Area, Volume, Mass, Speed, Temperature, Energy, Power, Pressure, Data Storage, Fuel Efficiency, and more.
+- **Live Search & Swap**: Quickly filter units and swap source/target values.
+
+### 📜 6. History & Data Management
+- **Persistent Storage**: Offline persistence powered by **Room Database**.
+- **Search & Filter**: Search calculation history by expression or tag.
+- **Summary Card Export**: Export formatted calculation summary cards as shareable images.
+
+---
+
+## 🛠 Tech Stack & Architecture
+
+- **Language**: 100% [Kotlin](https://kotlinlang.org/)
+- **UI Framework**: [Jetpack Compose](https://developer.android.com/jetpack/compose) with Material 3 design system
+- **Architecture**: Modern Android MVVM (Model-View-ViewModel) + Clean Architecture
+- **State Management**: Kotlin `StateFlow`, `SharedFlow`, and `LiveData`
+- **Database**: [Room](https://developer.android.com/training/data-storage/room) for persistent history logs
+- **Preferences**: [Jetpack DataStore](https://developer.android.com/topic/libraries/architecture/datastore) (Preferences)
+- **Asynchronous Work**: Kotlin Coroutines
+- **Typography**: Custom typography with *JetBrains Mono* and *Space Grotesk*
+- **Build System**: Gradle 9.x with Android Gradle Plugin 9.x & KSP (Kotlin Symbol Processing)
+
+---
+
+## 📂 Project Structure
+
+```
+CalcForge/
+├── app/
+│   ├── src/main/
+│   │   ├── java/com/example/
+│   │   │   ├── MainActivity.kt                # App entry point with Edge-to-Edge setup
+│   │   │   ├── data/                          # Room DB, DAOs, Entities, DataStore
+│   │   │   ├── domain/                        # Calculation engines (MathEvaluator, Calculus, Matrix, Graph, etc.)
+│   │   │   ├── ui/
+│   │   │   │   ├── CalcForgeApp.kt            # App navigation & main layout container
+│   │   │   │   ├── components/                # Keypads, displays, charts, dropdowns
+│   │   │   │   ├── screens/                   # Calculator, Grapher, Solvers, Tools, History, Settings
+│   │   │   │   ├── theme/                     # Color palette, Material3 Theme, Typography
+│   │   │   │   └── viewmodel/                 # CalculatorViewModel, SolverViewModel, ToolsViewModel, etc.
+│   │   │   └── res/                           # Fonts, drawables, strings, color schemes
+└── README.md
+```
 
 ---
 
 ## 🚀 Getting Started
 
 ### Prerequisites
-* **Android Studio:** Ladybug or newer recommended.
-* **JDK:** Java 17 / Java 21 environment.
-* **Android SDK:** API Level 24+ (Android 7.0) minimum, compiled against API 36.
+- **Android Studio**: Ladybug / 2024.2.1 or newer.
+- **Android SDK**: API Level 36 (minSdk 24).
+- **JDK**: Java 11 or higher.
 
-### Installation & Execution
+### Building & Running
 
-1. **Clone the Repository:**
+1. **Clone the Repository**:
    ```bash
-   git clone https://github.com/gathamediaofficial-lab/CalcForge.git
+   git clone https://github.com/your-username/CalcForge.git
    cd CalcForge
    ```
 
-2. **Open in Android Studio:**
-   * Launch Android Studio, choose **Open**, and navigate to the project root directory.
-   * Allow Gradle sync to download dependencies and setup build targets.
+2. **Open in Android Studio**:
+   - Open Android Studio and select **Open** -> Navigate to the cloned `CalcForge` directory.
 
-3. **Environment Setup (Optional):**
-   * If using environment configuration, copy `.env.example` to `.env` in the root folder:
-     ```bash
-     cp .env.example .env
-     ```
+3. **Build Debug APK**:
+   ```bash
+   ./gradlew assembleDebug
+   ```
 
-4. **Build and Run:**
-   * Select the `:app` configuration.
-   * Choose an emulator or connected target physical device.
-   * Click **Run (Shift + F10)**.
-
----
-
-## 📁 Project Structure
-
-```
-CalcForge/
-├── app/
-│   ├── src/main/java/com/example/
-│   │   ├── data/            # Room entities, DAOs, DataStore repositories
-│   │   ├── domain/          # Math evaluator, unit & date conversion engines
-│   │   ├── ui/
-│   │   │   ├── components/  # Reusable keypad buttons, displays, UI elements
-│   │   │   ├── screens/     # Calculator, Converter, History, Tools, Settings screens
-│   │   │   ├── theme/       # Compose Material 3 color schemes, typography, theme
-│   │   │   └── viewmodel/   # ViewModels managing state flows for screens
-│   │   └── MainActivity.kt  # Main activity entry point
-│   └── build.gradle.kts
-├── build.gradle.kts
-├── settings.gradle.kts
-└── debug.keystore            # Debug signing keystore
-```
+4. **Run on Device / Emulator**:
+   - Select the target device in Android Studio and press **Run** (`Shift + F10`), or deploy via CLI:
+   ```bash
+   ./gradlew installDebug
+   ```
 
 ---
 
 ## 📄 License
 
-This project is licensed under the MIT License - see the LICENSE file for details.
+This project is open-source and available under the [MIT License](LICENSE).

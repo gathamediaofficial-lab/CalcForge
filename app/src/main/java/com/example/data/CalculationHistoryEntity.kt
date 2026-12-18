@@ -12,5 +12,6 @@ data class CalculationHistoryEntity(
     val angleMode: String,
     val isScientific: Boolean,
     val isPinned: Boolean = false,
-    val timestamp: Long = System.currentTimeMillis()
+    val timestamp: Long = System.currentTimeMillis(),
+    val note: String = ""
 )

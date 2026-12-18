@@ -20,10 +20,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.MonitorHeart
+import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -40,6 +43,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -65,11 +69,19 @@ import com.example.domain.ActivityLevel
 import com.example.domain.BiologicalSex
 import com.example.domain.DateCalculatorEngine
 import com.example.domain.DateOffsetUnit
+import com.example.domain.FitnessGoal
 import com.example.domain.HealthCategoryLevel
 import com.example.domain.HealthMetricsResult
+import com.example.domain.MacroPlanResult
+import com.example.domain.SummaryCardSpec
+import com.example.ui.components.MinimalDropdownOption
+import com.example.ui.components.MinimalDropdownSelector
 import com.example.ui.theme.LocalCalcColors
+import com.example.ui.viewmodel.CompoundFrequency
 import com.example.ui.viewmodel.DateCalcMode
 import com.example.ui.viewmodel.DatePickerTarget
+import com.example.ui.viewmodel.FinanceMode
+import com.example.ui.viewmodel.RetailMode
 import com.example.ui.viewmodel.ToolsSubTab
 import com.example.ui.viewmodel.ToolsUiState
 import java.text.NumberFormat
@@ -93,6 +105,7 @@ fun ToolsScreen(
     onToggleUnitSystem: (Boolean) -> Unit,
     onSelectSex: (BiologicalSex) -> Unit,
     onSelectActivityLevel: (ActivityLevel) -> Unit,
+    onSelectFitnessGoal: (FitnessGoal) -> Unit,
     onAgeChanged: (String) -> Unit,
     onHeightPrimaryChanged: (String) -> Unit,
     onHeightInchesChanged: (String) -> Unit,
@@ -102,6 +115,39 @@ fun ToolsScreen(
     onHipChanged: (String) -> Unit,
     onCopyValue: (String) -> Unit,
     onSendDaysToCalculator: (Double) -> Unit,
+    onSelectFinanceMode: (FinanceMode) -> Unit,
+    onLoanPrincipalChanged: (String) -> Unit,
+    onLoanRateChanged: (String) -> Unit,
+    onLoanTenureChanged: (String) -> Unit,
+    onToggleLoanTenureUnit: (Boolean) -> Unit,
+    onLoanBPrincipalChanged: (String) -> Unit,
+    onLoanBRateChanged: (String) -> Unit,
+    onLoanBTenureChanged: (String) -> Unit,
+    onToggleLoanBTenureUnit: (Boolean) -> Unit,
+    onCiPrincipalChanged: (String) -> Unit,
+    onCiMonthlyChanged: (String) -> Unit,
+    onCiRateChanged: (String) -> Unit,
+    onCiYearsChanged: (String) -> Unit,
+    onSelectCiFrequency: (CompoundFrequency) -> Unit,
+    onSipMonthlyChanged: (String) -> Unit,
+    onSipRateChanged: (String) -> Unit,
+    onSipYearsChanged: (String) -> Unit,
+    onSipStepUpChanged: (String) -> Unit,
+    onSelectRetailMode: (RetailMode) -> Unit,
+    onBillAmountChanged: (String) -> Unit,
+    onTipPercentChanged: (String) -> Unit,
+    onBillTaxPercentChanged: (String) -> Unit,
+    onSplitPeopleChanged: (Int) -> Unit,
+    onDiscountPriceChanged: (String) -> Unit,
+    onDiscountPercentChanged: (String) -> Unit,
+    onExtraDiscountPercentChanged: (String) -> Unit,
+    onDiscountTaxPercentChanged: (String) -> Unit,
+    onToggleMarginTargetMode: (Boolean) -> Unit,
+    onMarginCostChanged: (String) -> Unit,
+    onMarginSellingChanged: (String) -> Unit,
+    onMarginTargetPctChanged: (String) -> Unit,
+    onShareSummary: (SummaryCardSpec) -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -110,44 +156,64 @@ fun ToolsScreen(
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
-            text = stringResource(R.string.tools_title).uppercase(),
-            style = MaterialTheme.typography.titleMedium.copy(
-                letterSpacing = 1.6.sp,
-                fontWeight = FontWeight.Bold
-            ),
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(top = 4.dp)
-        )
-
-        // Rounded Segmented Tab Bar: Date & Days vs Body & Health
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier.fillMaxWidth()
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
+            val activeLabel = when (state.activeTab) {
+                ToolsSubTab.DATE -> stringResource(R.string.tools_tab_date)
+                ToolsSubTab.HEALTH -> stringResource(R.string.tools_tab_health)
+                ToolsSubTab.FINANCE -> stringResource(R.string.tools_tab_finance)
+                ToolsSubTab.RETAIL -> stringResource(R.string.tools_tab_retail)
+            }
+            val activeIcon = when (state.activeTab) {
+                ToolsSubTab.DATE -> Icons.Outlined.CalendarMonth
+                ToolsSubTab.HEALTH -> Icons.Outlined.MonitorHeart
+                ToolsSubTab.FINANCE -> Icons.Outlined.AccountBalance
+                ToolsSubTab.RETAIL -> Icons.Outlined.ReceiptLong
+            }
+            MinimalDropdownSelector(
+                selectedLabel = activeLabel,
+                leadingIcon = activeIcon,
+                prefix = stringResource(R.string.tools_prefix),
+                selectedValue = state.activeTab,
+                options = listOf(
+                    MinimalDropdownOption(
+                        ToolsSubTab.DATE,
+                        stringResource(R.string.tools_tab_date),
+                        Icons.Outlined.CalendarMonth
+                    ),
+                    MinimalDropdownOption(
+                        ToolsSubTab.HEALTH,
+                        stringResource(R.string.tools_tab_health),
+                        Icons.Outlined.MonitorHeart
+                    ),
+                    MinimalDropdownOption(
+                        ToolsSubTab.FINANCE,
+                        stringResource(R.string.tools_tab_finance),
+                        Icons.Outlined.AccountBalance
+                    ),
+                    MinimalDropdownOption(
+                        ToolsSubTab.RETAIL,
+                        stringResource(R.string.tools_tab_retail),
+                        Icons.Outlined.ReceiptLong
+                    )
+                ),
+                onSelect = onSelectTab,
+                testTag = "tools_mode_dropdown",
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(
+                onClick = onOpenSettings,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    .size(48.dp)
+                    .testTag("tools_settings_button")
             ) {
-                SegmentedPillTab(
-                    label = stringResource(R.string.tools_tab_date),
-                    icon = Icons.Outlined.CalendarMonth,
-                    selected = state.activeTab == ToolsSubTab.DATE,
-                    onClick = { onSelectTab(ToolsSubTab.DATE) },
-                    testTag = "tools_tab_date",
-                    modifier = Modifier.weight(1f)
-                )
-                SegmentedPillTab(
-                    label = stringResource(R.string.tools_tab_health),
-                    icon = Icons.Outlined.MonitorHeart,
-                    selected = state.activeTab == ToolsSubTab.HEALTH,
-                    onClick = { onSelectTab(ToolsSubTab.HEALTH) },
-                    testTag = "tools_tab_health",
-                    modifier = Modifier.weight(1f)
+                Icon(
+                    imageVector = Icons.Outlined.Settings,
+                    contentDescription = stringResource(R.string.nav_settings),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -173,6 +239,7 @@ fun ToolsScreen(
                 onToggleUnitSystem = onToggleUnitSystem,
                 onSelectSex = onSelectSex,
                 onSelectActivityLevel = onSelectActivityLevel,
+                onSelectFitnessGoal = onSelectFitnessGoal,
                 onAgeChanged = onAgeChanged,
                 onHeightPrimaryChanged = onHeightPrimaryChanged,
                 onHeightInchesChanged = onHeightInchesChanged,
@@ -181,6 +248,52 @@ fun ToolsScreen(
                 onNeckChanged = onNeckChanged,
                 onHipChanged = onHipChanged,
                 onCopyValue = onCopyValue,
+                modifier = Modifier.weight(1f)
+            )
+
+            ToolsSubTab.FINANCE -> FinanceCalculatorContent(
+                state = state,
+                onSelectFinanceMode = onSelectFinanceMode,
+                onLoanPrincipalChanged = onLoanPrincipalChanged,
+                onLoanRateChanged = onLoanRateChanged,
+                onLoanTenureChanged = onLoanTenureChanged,
+                onToggleLoanTenureUnit = onToggleLoanTenureUnit,
+                onLoanBPrincipalChanged = onLoanBPrincipalChanged,
+                onLoanBRateChanged = onLoanBRateChanged,
+                onLoanBTenureChanged = onLoanBTenureChanged,
+                onToggleLoanBTenureUnit = onToggleLoanBTenureUnit,
+                onCiPrincipalChanged = onCiPrincipalChanged,
+                onCiMonthlyChanged = onCiMonthlyChanged,
+                onCiRateChanged = onCiRateChanged,
+                onCiYearsChanged = onCiYearsChanged,
+                onSelectCiFrequency = onSelectCiFrequency,
+                onSipMonthlyChanged = onSipMonthlyChanged,
+                onSipRateChanged = onSipRateChanged,
+                onSipYearsChanged = onSipYearsChanged,
+                onSipStepUpChanged = onSipStepUpChanged,
+                onCopyValue = onCopyValue,
+                onSendToCalculator = onSendDaysToCalculator,
+                onShareSummary = onShareSummary,
+                modifier = Modifier.weight(1f)
+            )
+
+            ToolsSubTab.RETAIL -> RetailCalculatorContent(
+                state = state,
+                onSelectRetailMode = onSelectRetailMode,
+                onBillAmountChanged = onBillAmountChanged,
+                onTipPercentChanged = onTipPercentChanged,
+                onBillTaxPercentChanged = onBillTaxPercentChanged,
+                onSplitPeopleChanged = onSplitPeopleChanged,
+                onDiscountPriceChanged = onDiscountPriceChanged,
+                onDiscountPercentChanged = onDiscountPercentChanged,
+                onExtraDiscountPercentChanged = onExtraDiscountPercentChanged,
+                onDiscountTaxPercentChanged = onDiscountTaxPercentChanged,
+                onToggleMarginTargetMode = onToggleMarginTargetMode,
+                onMarginCostChanged = onMarginCostChanged,
+                onMarginSellingChanged = onMarginSellingChanged,
+                onMarginTargetPctChanged = onMarginTargetPctChanged,
+                onCopyValue = onCopyValue,
+                onSendToCalculator = onSendDaysToCalculator,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -212,46 +325,6 @@ fun ToolsScreen(
             }
         ) {
             DatePicker(state = datePickerState)
-        }
-    }
-}
-
-@Composable
-private fun SegmentedPillTab(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    selected: Boolean,
-    onClick: () -> Unit,
-    testTag: String,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(50),
-        color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-        modifier = modifier
-            .heightIn(min = 44.dp)
-            .testTag(testTag)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }
@@ -333,7 +406,7 @@ private fun DateCalculatorContent(
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
                             .padding(end = 18.dp)
-                            .size(44.dp)
+                            .size(48.dp)
                             .testTag("date_swap_button")
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -366,6 +439,7 @@ private fun DateCalculatorContent(
                                 color = calcColors.sciKeyContainer,
                                 modifier = Modifier
                                     .weight(1f)
+                                    .minimumInteractiveComponentSize()
                                     .heightIn(min = 38.dp)
                                     .testTag("date_preset_$label")
                             ) {
@@ -446,7 +520,9 @@ private fun DateCalculatorContent(
                                     onClick = { onSendDaysToCalculator(diff.totalDays.toDouble()) },
                                     shape = RoundedCornerShape(50),
                                     color = MaterialTheme.colorScheme.primaryContainer,
-                                    modifier = Modifier.testTag("date_send_to_calc")
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("date_send_to_calc")
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -468,7 +544,7 @@ private fun DateCalculatorContent(
                                 }
                                 IconButton(
                                     onClick = { onCopyValue("${diff.totalDays} days") },
-                                    modifier = Modifier.size(36.dp)
+                                    modifier = Modifier.size(48.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.ContentCopy,
@@ -598,6 +674,7 @@ private fun DateCalculatorContent(
                             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier
                                 .weight(1f)
+                                .minimumInteractiveComponentSize()
                                 .heightIn(min = 42.dp)
                                 .testTag("date_unit_${unit.name.lowercase()}")
                         ) {
@@ -639,7 +716,7 @@ private fun DateCalculatorContent(
                             )
                             IconButton(
                                 onClick = { onCopyValue(targetDateStr) },
-                                modifier = Modifier.size(36.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.ContentCopy,
@@ -724,6 +801,7 @@ private fun HealthCalculatorContent(
     onToggleUnitSystem: (Boolean) -> Unit,
     onSelectSex: (BiologicalSex) -> Unit,
     onSelectActivityLevel: (ActivityLevel) -> Unit,
+    onSelectFitnessGoal: (FitnessGoal) -> Unit,
     onAgeChanged: (String) -> Unit,
     onHeightPrimaryChanged: (String) -> Unit,
     onHeightInchesChanged: (String) -> Unit,
@@ -868,17 +946,15 @@ private fun HealthCalculatorContent(
                         testTag = "health_neck_input",
                         modifier = Modifier.weight(1f)
                     )
-                    if (state.sex == BiologicalSex.FEMALE) {
-                        NumericInputField(
-                            value = state.hipText,
-                            onValueChange = onHipChanged,
-                            label = stringResource(
-                                if (state.useMetricUnits) R.string.health_hip_cm else R.string.health_hip_in
-                            ),
-                            testTag = "health_hip_input",
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                    NumericInputField(
+                        value = state.hipText,
+                        onValueChange = onHipChanged,
+                        label = stringResource(
+                            if (state.useMetricUnits) R.string.health_hip_cm else R.string.health_hip_in
+                        ),
+                        testTag = "health_hip_input",
+                        modifier = Modifier.weight(1f)
+                    )
                 }
 
                 // Activity level dropdown
@@ -937,6 +1013,8 @@ private fun HealthCalculatorContent(
         val result = state.healthResult
         if (result != null) {
             item {
+                val massUnit = if (state.useMetricUnits) "kg" else "lb"
+                val massFactor = if (state.useMetricUnits) 1.0 else 2.20462262
                 BmiHeroCard(
                     result = result,
                     useMetric = state.useMetricUnits,
@@ -944,12 +1022,18 @@ private fun HealthCalculatorContent(
                         onCopyValue(
                             String.format(
                                 Locale.US,
-                                "BMI: %.1f (%s) | Body Fat: %.1f%% | Visceral Fat: %d | Body Age: %d yrs",
+                                "BMI: %.1f (%s) | Body Fat: %.1f%% | Muscle: %.1f %s | Bone: %.2f %s | Water: %.1f%% | Ideal Wt: %.1f %s | BMR: %d kcal",
                                 result.bmi,
                                 result.bmiCategory,
                                 result.bodyFatPercent,
-                                result.visceralFatRating,
-                                result.estimatedBodyAge
+                                result.muscleMassKg * massFactor,
+                                massUnit,
+                                result.boneMassKg * massFactor,
+                                massUnit,
+                                result.bodyWaterPercent,
+                                result.idealBodyWeightKg * massFactor,
+                                massUnit,
+                                result.bmrKcal
                             )
                         )
                     }
@@ -959,81 +1043,166 @@ private fun HealthCalculatorContent(
             item {
                 val massUnit = if (state.useMetricUnits) "kg" else "lb"
                 val massFactor = if (state.useMetricUnits) 1.0 else 2.20462262
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    HealthMetricCard(
-                        title = stringResource(R.string.health_body_fat_title),
-                        value = String.format(Locale.US, "%.1f%%", result.bodyFatPercent),
-                        badge = result.bodyFatCategory,
-                        level = result.bodyFatLevel,
-                        subtitle = result.bodyFatMethod,
-                        testTag = "health_body_fat_card",
-                        modifier = Modifier.weight(1f)
-                    )
-                    HealthMetricCard(
-                        title = stringResource(R.string.health_visceral_title),
-                        value = "${result.visceralFatRating}",
-                        badge = result.visceralFatCategory,
-                        level = result.visceralFatLevel,
-                        subtitle = String.format(Locale.US, "WHtR %.2f (1–59)", result.waistToHeightRatio),
-                        testTag = "health_visceral_card",
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val deltaText = when {
-                        result.bodyAgeDelta < 0 -> "${-result.bodyAgeDelta} yr younger"
-                        result.bodyAgeDelta > 0 -> "+${result.bodyAgeDelta} yr older"
-                        else -> "Matches age"
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        HealthMetricCard(
+                            title = stringResource(R.string.health_body_fat_title),
+                            value = String.format(Locale.US, "%.1f%%", result.bodyFatPercent),
+                            badge = result.bodyFatCategory,
+                            level = result.bodyFatLevel,
+                            subtitle = result.bodyFatMethod,
+                            testTag = "health_body_fat_card",
+                            modifier = Modifier.weight(1f)
+                        )
+                        HealthMetricCard(
+                            title = stringResource(R.string.health_muscle_mass_title),
+                            value = String.format(Locale.US, "%.1f %s", result.muscleMassKg * massFactor, massUnit),
+                            badge = String.format(Locale.US, "%.1f%% • %s", result.muscleMassPercent, result.muscleMassCategory),
+                            level = result.muscleMassLevel,
+                            subtitle = "Lee skeletal model",
+                            testTag = "health_muscle_mass_card",
+                            modifier = Modifier.weight(1f)
+                        )
                     }
-                    val ageLevel = when {
-                        result.bodyAgeDelta <= 0 -> HealthCategoryLevel.OPTIMAL
-                        result.bodyAgeDelta <= 4 -> HealthCategoryLevel.ELEVATED
-                        else -> HealthCategoryLevel.HIGH
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        HealthMetricCard(
+                            title = stringResource(R.string.health_bone_mass_title),
+                            value = String.format(Locale.US, "%.2f %s", result.boneMassKg * massFactor, massUnit),
+                            badge = String.format(Locale.US, "%.1f%% • %s", result.boneMassPercent, result.boneMassCategory),
+                            level = result.boneMassLevel,
+                            subtitle = "Dry bone mineral est.",
+                            testTag = "health_bone_mass_card",
+                            modifier = Modifier.weight(1f)
+                        )
+                        HealthMetricCard(
+                            title = stringResource(R.string.health_body_water_title),
+                            value = String.format(Locale.US, "%.1f%%", result.bodyWaterPercent),
+                            badge = result.bodyWaterCategory,
+                            level = result.bodyWaterLevel,
+                            subtitle = String.format(Locale.US, "%.1f L (Watson)", result.bodyWaterLiters),
+                            testTag = "health_body_water_card",
+                            modifier = Modifier.weight(1f)
+                        )
                     }
-                    HealthMetricCard(
-                        title = stringResource(R.string.health_body_age_title),
-                        value = "${result.estimatedBodyAge} yrs",
-                        badge = deltaText,
-                        level = ageLevel,
-                        subtitle = "Metabolic estimate",
-                        testTag = "health_body_age_card",
-                        modifier = Modifier.weight(1f)
-                    )
-                    HealthMetricCard(
-                        title = stringResource(R.string.health_lean_mass),
-                        value = String.format(Locale.US, "%.1f %s", result.leanBodyMassKg * massFactor, massUnit),
-                        badge = String.format(Locale.US, "Fat %.1f %s", result.fatMassKg * massFactor, massUnit),
-                        level = HealthCategoryLevel.OPTIMAL,
-                        subtitle = "Lean vs Fat mass",
-                        testTag = "health_lean_mass_card",
-                        modifier = Modifier.weight(1f)
-                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        HealthMetricCard(
+                            title = stringResource(R.string.health_visceral_title),
+                            value = "${result.visceralFatRating}",
+                            badge = result.visceralFatCategory,
+                            level = result.visceralFatLevel,
+                            subtitle = String.format(Locale.US, "WHtR %.2f (1–59)", result.waistToHeightRatio),
+                            testTag = "health_visceral_card",
+                            modifier = Modifier.weight(1f)
+                        )
+                        val deltaText = when {
+                            result.bodyAgeDelta < 0 -> "${-result.bodyAgeDelta} yr younger"
+                            result.bodyAgeDelta > 0 -> "+${result.bodyAgeDelta} yr older"
+                            else -> "Matches age"
+                        }
+                        val ageLevel = when {
+                            result.bodyAgeDelta <= 0 -> HealthCategoryLevel.OPTIMAL
+                            result.bodyAgeDelta <= 4 -> HealthCategoryLevel.ELEVATED
+                            else -> HealthCategoryLevel.HIGH
+                        }
+                        HealthMetricCard(
+                            title = stringResource(R.string.health_body_age_title),
+                            value = "${result.estimatedBodyAge} yrs",
+                            badge = deltaText,
+                            level = ageLevel,
+                            subtitle = "Metabolic estimate",
+                            testTag = "health_body_age_card",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        HealthMetricCard(
+                            title = stringResource(R.string.health_lean_mass),
+                            value = String.format(Locale.US, "%.1f %s", result.leanBodyMassKg * massFactor, massUnit),
+                            badge = String.format(Locale.US, "Fat %.1f %s", result.fatMassKg * massFactor, massUnit),
+                            level = HealthCategoryLevel.OPTIMAL,
+                            subtitle = "Fat-free mass",
+                            testTag = "health_lean_mass_card",
+                            modifier = Modifier.weight(1f)
+                        )
+                        HealthMetricCard(
+                            title = stringResource(R.string.health_ideal_weight_title),
+                            value = String.format(Locale.US, "%.1f %s", result.idealBodyWeightKg * massFactor, massUnit),
+                            badge = if (result.waistToHipRatio != null && result.whrCategory != null) {
+                                String.format(Locale.US, "WHR %.2f", result.waistToHipRatio)
+                            } else {
+                                "Devine"
+                            },
+                            level = result.whrLevel ?: HealthCategoryLevel.OPTIMAL,
+                            subtitle = if (result.whrCategory != null) {
+                                "WHR: ${result.whrCategory}"
+                            } else {
+                                "Devine IBW"
+                            },
+                            testTag = "health_ideal_weight_card",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        StatMetricTile(
+                            label = stringResource(R.string.health_bmr_title),
+                            value = "${result.bmrKcal} kcal/d",
+                            modifier = Modifier.weight(1f)
+                        )
+                        StatMetricTile(
+                            label = stringResource(R.string.health_tdee_title),
+                            value = "${result.tdeeKcal} kcal/d",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        StatMetricTile(
+                            label = stringResource(R.string.health_hydration_target),
+                            value = String.format(Locale.US, "%.1f L/d", result.dailyWaterLiters),
+                            modifier = Modifier.weight(1f)
+                        )
+                        StatMetricTile(
+                            label = stringResource(R.string.health_protein_target),
+                            value = "${result.dailyProteinGrams} g/d",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
+            }
 
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    StatMetricTile(
-                        label = stringResource(R.string.health_bmr_title),
-                        value = "${result.bmrKcal} kcal/d",
-                        modifier = Modifier.weight(1f)
-                    )
-                    StatMetricTile(
-                        label = stringResource(R.string.health_tdee_title),
-                        value = "${result.tdeeKcal} kcal/d",
-                        modifier = Modifier.weight(1f)
+            state.macroPlan?.let { macro ->
+                item {
+                    MacroPlannerCard(
+                        plan = macro,
+                        useMetric = state.useMetricUnits,
+                        onSelectGoal = onSelectFitnessGoal,
+                        onCopy = {
+                            onCopyValue(
+                                "${macro.goal.label}: ${macro.targetCaloriesKcal} kcal/day | Protein ${macro.proteinGrams}g (${macro.proteinPercent}%) | Carbs ${macro.carbsGrams}g (${macro.carbsPercent}%) | Fat ${macro.fatGrams}g (${macro.fatPercent}%)"
+                            )
+                        }
                     )
                 }
             }
@@ -1044,6 +1213,140 @@ private fun HealthCalculatorContent(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MacroPlannerCard(
+    plan: MacroPlanResult,
+    useMetric: Boolean,
+    onSelectGoal: (FitnessGoal) -> Unit,
+    onCopy: () -> Unit
+) {
+    val calcColors = LocalCalcColors.current
+    val rateFactor = if (useMetric) 1.0 else 2.20462262
+    val rateUnit = if (useMetric) "kg/wk" else "lb/wk"
+    val weeklyChange = plan.goal.weeklyRateKg * rateFactor
+    val rateText = when {
+        weeklyChange > 0.01 -> String.format(Locale.US, "+%.2f %s", weeklyChange, rateUnit)
+        weeklyChange < -0.01 -> String.format(Locale.US, "−%.2f %s", -weeklyChange, rateUnit)
+        else -> "0.0 $rateUnit"
+    }
+
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = calcColors.displayBackground,
+        border = BorderStroke(1.dp, calcColors.displayBorder),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("health_macro_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.health_macro_title).uppercase(),
+                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "${plan.targetCaloriesKcal} kcal/day",
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "${stringResource(R.string.health_macro_pace)}: $rateText",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                IconButton(
+                    onClick = onCopy,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("health_macro_copy_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ContentCopy,
+                        contentDescription = stringResource(R.string.cd_copy_result),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            MinimalDropdownSelector(
+                selectedLabel = plan.goal.label,
+                leadingIcon = Icons.Outlined.FavoriteBorder,
+                prefix = stringResource(R.string.health_macro_goal_prefix),
+                selectedValue = plan.goal,
+                options = FitnessGoal.entries.map { goal ->
+                    MinimalDropdownOption(goal, goal.label)
+                },
+                onSelect = onSelectGoal,
+                testTag = "health_macro_goal_dropdown",
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            // Monochrome proportional 3-segment macro bar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(50)),
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(plan.proteinPercent.coerceAtLeast(1).toFloat())
+                        .height(8.dp)
+                        .background(MaterialTheme.colorScheme.primary)
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(plan.carbsPercent.coerceAtLeast(1).toFloat())
+                        .height(8.dp)
+                        .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.65f))
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(plan.fatPercent.coerceAtLeast(1).toFloat())
+                        .height(8.dp)
+                        .background(MaterialTheme.colorScheme.outline)
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                StatMetricTile(
+                    label = "${stringResource(R.string.health_macro_protein)} (${plan.proteinPercent}%)",
+                    value = "${plan.proteinGrams} g",
+                    modifier = Modifier.weight(1f)
+                )
+                StatMetricTile(
+                    label = "${stringResource(R.string.health_macro_carbs)} (${plan.carbsPercent}%)",
+                    value = "${plan.carbsGrams} g",
+                    modifier = Modifier.weight(1f)
+                )
+                StatMetricTile(
+                    label = "${stringResource(R.string.health_macro_fat)} (${plan.fatPercent}%)",
+                    value = "${plan.fatGrams} g",
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
@@ -1110,7 +1413,7 @@ private fun BmiHeroCard(
                 }
                 IconButton(
                     onClick = onCopy,
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.ContentCopy,
@@ -1285,6 +1588,7 @@ private fun ModeChoicePill(
             if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outlineVariant
         ),
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .heightIn(min = 42.dp)
             .testTag(testTag)
     ) {

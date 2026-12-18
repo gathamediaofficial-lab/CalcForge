@@ -1,7 +1,6 @@
 package com.example.domain
 
 import kotlin.math.log10
-import kotlin.math.pow
 import kotlin.math.roundToInt
 
 enum class BiologicalSex(val label: String) {
@@ -21,6 +20,28 @@ enum class HealthCategoryLevel {
     LOW, OPTIMAL, ELEVATED, HIGH
 }
 
+enum class FitnessGoal(val label: String, val calorieDeltaKcal: Int, val weeklyRateKg: Double) {
+    CUT_AGGRESSIVE("Aggressive Cut (−500 kcal)", -500, -0.45),
+    CUT_MILD("Mild Fat Loss (−300 kcal)", -300, -0.27),
+    MAINTAIN("Maintain Weight", 0, 0.0),
+    LEAN_BULK("Lean Gain (+250 kcal)", 250, 0.23)
+}
+
+data class MacroPlanResult(
+    val goal: FitnessGoal,
+    val targetCaloriesKcal: Int,
+    val calorieDeltaKcal: Int,
+    val proteinGrams: Int,
+    val carbsGrams: Int,
+    val fatGrams: Int,
+    val proteinCalories: Int,
+    val carbsCalories: Int,
+    val fatCalories: Int,
+    val proteinPercent: Int,
+    val carbsPercent: Int,
+    val fatPercent: Int
+)
+
 data class HealthMetricsResult(
     val bmi: Double,
     val bmiCategory: String,
@@ -33,6 +54,24 @@ data class HealthMetricsResult(
     val bodyFatMethod: String,
     val fatMassKg: Double,
     val leanBodyMassKg: Double,
+    val boneMassKg: Double,
+    val boneMassPercent: Double,
+    val boneMassCategory: String,
+    val boneMassLevel: HealthCategoryLevel,
+    val muscleMassKg: Double,
+    val muscleMassPercent: Double,
+    val muscleMassCategory: String,
+    val muscleMassLevel: HealthCategoryLevel,
+    val bodyWaterLiters: Double,
+    val bodyWaterPercent: Double,
+    val bodyWaterCategory: String,
+    val bodyWaterLevel: HealthCategoryLevel,
+    val idealBodyWeightKg: Double,
+    val waistToHipRatio: Double?,
+    val whrCategory: String?,
+    val whrLevel: HealthCategoryLevel?,
+    val dailyWaterLiters: Double,
+    val dailyProteinGrams: Int,
     val visceralFatRating: Int,
     val visceralFatCategory: String,
     val visceralFatLevel: HealthCategoryLevel,
@@ -45,10 +84,11 @@ data class HealthMetricsResult(
 
 /**
  * Offline body composition engine implementing standard published clinical equations:
- * - WHO Body Mass Index (BMI)
+ * - WHO Body Mass Index (BMI) & Waist-to-Hip Ratio (WHR)
  * - US Navy Circumference Body Fat % (with Deurenberg BMI fallback)
- * - Waist-to-Height Ratio (WHtR) & Visceral Fat Index (1–59 scale)
- * - Mifflin-St Jeor BMR / TDEE & Metabolic Body Age estimate
+ * - Skeletal / Bone Mineral Mass & Lee (2000) Anthropometric Skeletal Muscle Mass
+ * - Watson Total Body Water (TBW) & Devine Ideal Body Weight (IBW)
+ * - Waist-to-Height Ratio (WHtR), Visceral Fat Index (1–59 scale), Metabolic Body Age, BMR/TDEE
  */
 object HealthCalculatorEngine {
 
@@ -91,10 +131,93 @@ object HealthCalculatorEngine {
         val fatMassKg = weightKg * (rawBf / 100.0)
         val leanMassKg = (weightKg - fatMassKg).coerceAtLeast(0.0)
 
+        // Dry Bone / Skeleton Mass (kg & %) calibrated to clinical BIA bone-mass norms
+        val boneMassKg = when (sex) {
+            BiologicalSex.MALE -> (0.048 * leanMassKg + 0.008 * heightCm - 1.15).coerceIn(1.5, 5.4)
+            BiologicalSex.FEMALE -> (0.044 * leanMassKg + 0.007 * heightCm - 1.05).coerceIn(1.2, 4.3)
+        }
+        val boneMassPercent = (boneMassKg / weightKg) * 100.0
+        val expectedBoneKg = when (sex) {
+            BiologicalSex.MALE -> when {
+                weightKg < 65.0 -> 2.66
+                weightKg <= 95.0 -> 3.29
+                else -> 3.69
+            }
+            BiologicalSex.FEMALE -> when {
+                weightKg < 50.0 -> 1.95
+                weightKg <= 75.0 -> 2.40
+                else -> 2.95
+            }
+        }
+        val (boneMassCategory, boneMassLevel) = when {
+            boneMassKg < expectedBoneKg * 0.85 -> "Low" to HealthCategoryLevel.LOW
+            boneMassKg > expectedBoneKg * 1.12 -> "Strong" to HealthCategoryLevel.OPTIMAL
+            else -> "Healthy" to HealthCategoryLevel.OPTIMAL
+        }
+
+        // Skeletal Muscle Mass (Lee et al. 2000 height-weight equation, bounded physically inside LBM)
+        val sexInt = if (sex == BiologicalSex.MALE) 1.0 else 0.0
+        val rawSmm = 0.244 * weightKg + 7.80 * heightM + 6.6 * sexInt - 0.098 * ageYears - 3.3
+        val maxPhysicalSmm = (leanMassKg - boneMassKg - 1.5).coerceAtLeast(leanMassKg * 0.45)
+        val minPhysicalSmm = (leanMassKg * 0.35).coerceAtMost(maxPhysicalSmm)
+        val muscleMassKg = rawSmm.coerceIn(minPhysicalSmm, maxPhysicalSmm)
+        val muscleMassPercent = (muscleMassKg / weightKg) * 100.0
+        val (muscleCategory, muscleLevel) = classifyMusclePercent(sex, muscleMassPercent)
+
+        // Total Body Water (Watson equation)
+        val rawTbwLiters = when (sex) {
+            BiologicalSex.MALE ->
+                2.447 - (0.09156 * ageYears) + (0.1074 * heightCm) + (0.3362 * weightKg)
+            BiologicalSex.FEMALE ->
+                -2.097 + (0.1069 * heightCm) + (0.2466 * weightKg)
+        }
+        val bodyWaterLiters = rawTbwLiters.coerceIn(10.0, weightKg * 0.78)
+        val bodyWaterPercent = (bodyWaterLiters / weightKg) * 100.0
+        val (waterCategory, waterLevel) = when (sex) {
+            BiologicalSex.MALE -> when {
+                bodyWaterPercent < 50.0 -> "Low" to HealthCategoryLevel.LOW
+                bodyWaterPercent <= 65.0 -> "Optimal" to HealthCategoryLevel.OPTIMAL
+                else -> "High" to HealthCategoryLevel.ELEVATED
+            }
+            BiologicalSex.FEMALE -> when {
+                bodyWaterPercent < 45.0 -> "Low" to HealthCategoryLevel.LOW
+                bodyWaterPercent <= 60.0 -> "Optimal" to HealthCategoryLevel.OPTIMAL
+                else -> "High" to HealthCategoryLevel.ELEVATED
+            }
+        }
+
+        // Devine Ideal Body Weight (kg)
+        val inchesOverFiveFeet = ((heightCm / 2.54) - 60.0).coerceAtLeast(-12.0)
+        val rawIbw = if (sex == BiologicalSex.MALE) {
+            50.0 + 2.3 * inchesOverFiveFeet
+        } else {
+            45.5 + 2.3 * inchesOverFiveFeet
+        }
+        val idealBodyWeightKg = rawIbw.coerceAtLeast(healthyMinKg * 0.9)
+
         // Waist-to-Height Ratio & Visceral Fat Rating (1–59 scale, healthy <= 12)
         val effectiveWaistCm = waistCm?.takeIf { it > 35.0 }
             ?: estimateWaistFromBmi(sex, bmi, heightCm)
         val whtr = effectiveWaistCm / heightCm
+
+        // Waist-to-Hip Ratio (WHO guidelines) when hip measurement is provided
+        val whr = hipCm?.takeIf { it > 45.0 }?.let { effectiveWaistCm / it }
+        val (whrCategory, whrLevel) = if (whr != null) {
+            when (sex) {
+                BiologicalSex.MALE -> when {
+                    whr < 0.90 -> "Low Risk" to HealthCategoryLevel.OPTIMAL
+                    whr < 1.00 -> "Moderate" to HealthCategoryLevel.ELEVATED
+                    else -> "High Risk" to HealthCategoryLevel.HIGH
+                }
+                BiologicalSex.FEMALE -> when {
+                    whr < 0.80 -> "Low Risk" to HealthCategoryLevel.OPTIMAL
+                    whr < 0.85 -> "Moderate" to HealthCategoryLevel.ELEVATED
+                    else -> "High Risk" to HealthCategoryLevel.HIGH
+                }
+            }
+        } else {
+            null to null
+        }
 
         val visceralRaw = when (sex) {
             BiologicalSex.MALE ->
@@ -118,7 +241,26 @@ object HealthCalculatorEngine {
         }.coerceAtLeast(800.0)
         val tdee = bmr * activityLevel.multiplier
 
-        // Estimated Metabolic / Body Age (compares body fat, visceral fat, and BMI against optimal age norms)
+        // Daily Hydration & Protein targets scaled by activity
+        val hydrationMlPerKg = when (activityLevel) {
+            ActivityLevel.SEDENTARY -> 31.0
+            ActivityLevel.LIGHT -> 33.0
+            ActivityLevel.MODERATE -> 36.0
+            ActivityLevel.ACTIVE -> 40.0
+            ActivityLevel.VERY_ACTIVE -> 44.0
+        }
+        val dailyWaterLiters = (weightKg * hydrationMlPerKg / 1000.0).coerceIn(1.2, 6.5)
+
+        val proteinPerKg = when (activityLevel) {
+            ActivityLevel.SEDENTARY -> 0.9
+            ActivityLevel.LIGHT -> 1.15
+            ActivityLevel.MODERATE -> 1.4
+            ActivityLevel.ACTIVE -> 1.6
+            ActivityLevel.VERY_ACTIVE -> 1.85
+        }
+        val dailyProteinGrams = (weightKg * proteinPerKg).roundToInt().coerceAtLeast(30)
+
+        // Estimated Metabolic / Body Age
         val idealBf = if (sex == BiologicalSex.MALE) 15.0 + (ageYears - 20).coerceAtLeast(0) * 0.12
         else 23.0 + (ageYears - 20).coerceAtLeast(0) * 0.12
         val bfPenalty = (rawBf - idealBf) * 0.65
@@ -151,6 +293,24 @@ object HealthCalculatorEngine {
             bodyFatMethod = bfMethod,
             fatMassKg = fatMassKg,
             leanBodyMassKg = leanMassKg,
+            boneMassKg = boneMassKg,
+            boneMassPercent = boneMassPercent,
+            boneMassCategory = boneMassCategory,
+            boneMassLevel = boneMassLevel,
+            muscleMassKg = muscleMassKg,
+            muscleMassPercent = muscleMassPercent,
+            muscleMassCategory = muscleCategory,
+            muscleMassLevel = muscleLevel,
+            bodyWaterLiters = bodyWaterLiters,
+            bodyWaterPercent = bodyWaterPercent,
+            bodyWaterCategory = waterCategory,
+            bodyWaterLevel = waterLevel,
+            idealBodyWeightKg = idealBodyWeightKg,
+            waistToHipRatio = whr,
+            whrCategory = whrCategory,
+            whrLevel = whrLevel,
+            dailyWaterLiters = dailyWaterLiters,
+            dailyProteinGrams = dailyProteinGrams,
             visceralFatRating = visceralRating,
             visceralFatCategory = visceralCategory,
             visceralFatLevel = visceralLevel,
@@ -160,6 +320,78 @@ object HealthCalculatorEngine {
             bmrKcal = bmr.roundToInt(),
             tdeeKcal = tdee.roundToInt()
         )
+    }
+
+    fun calculateMacroPlan(
+        tdeeKcal: Int,
+        weightKg: Double,
+        goal: FitnessGoal
+    ): MacroPlanResult? {
+        if (tdeeKcal < 600 || weightKg < 15.0) return null
+        val targetCalories = (tdeeKcal + goal.calorieDeltaKcal).coerceAtLeast(1200)
+        val effectiveDelta = targetCalories - tdeeKcal
+
+        val proteinPerKg = when (goal) {
+            FitnessGoal.CUT_AGGRESSIVE -> 2.1
+            FitnessGoal.CUT_MILD -> 1.9
+            FitnessGoal.MAINTAIN -> 1.6
+            FitnessGoal.LEAN_BULK -> 1.8
+        }
+        val maxProteinGrams = ((targetCalories * 0.42) / 4.0).roundToInt()
+        val proteinGrams = (weightKg * proteinPerKg).roundToInt().coerceIn(40, maxProteinGrams.coerceAtLeast(40))
+
+        val fatShare = when (goal) {
+            FitnessGoal.CUT_AGGRESSIVE -> 0.24
+            FitnessGoal.CUT_MILD -> 0.26
+            FitnessGoal.MAINTAIN -> 0.28
+            FitnessGoal.LEAN_BULK -> 0.25
+        }
+        val rawFatGrams = ((targetCalories * fatShare) / 9.0).roundToInt().coerceAtLeast(30)
+        val minCarbCalories = 160 // 40g minimum carb allocation
+        val maxFatCalories = (targetCalories - proteinGrams * 4 - minCarbCalories).coerceAtLeast(270)
+        val fatGrams = rawFatGrams.coerceAtMost(maxFatCalories / 9)
+
+        val remainingCarbCalories = (targetCalories - proteinGrams * 4 - fatGrams * 9).coerceAtLeast(0)
+        val carbsGrams = (remainingCarbCalories / 4.0).roundToInt().coerceAtLeast(0)
+
+        val proteinCal = proteinGrams * 4
+        val fatCal = fatGrams * 9
+        val carbsCal = carbsGrams * 4
+        val totalMacroCal = (proteinCal + fatCal + carbsCal).coerceAtLeast(1)
+
+        val proteinPct = ((proteinCal * 100.0) / totalMacroCal).roundToInt()
+        val fatPct = ((fatCal * 100.0) / totalMacroCal).roundToInt()
+        val carbsPct = (100 - proteinPct - fatPct).coerceAtLeast(0)
+
+        return MacroPlanResult(
+            goal = goal,
+            targetCaloriesKcal = targetCalories,
+            calorieDeltaKcal = effectiveDelta,
+            proteinGrams = proteinGrams,
+            carbsGrams = carbsGrams,
+            fatGrams = fatGrams,
+            proteinCalories = proteinCal,
+            carbsCalories = carbsCal,
+            fatCalories = fatCal,
+            proteinPercent = proteinPct,
+            carbsPercent = carbsPct,
+            fatPercent = fatPct
+        )
+    }
+
+    private fun classifyMusclePercent(sex: BiologicalSex, pct: Double): Pair<String, HealthCategoryLevel> {
+        return when (sex) {
+            BiologicalSex.MALE -> when {
+                pct < 33.0 -> "Low" to HealthCategoryLevel.LOW
+                pct <= 44.0 -> "Normal" to HealthCategoryLevel.OPTIMAL
+                else -> "Athletic" to HealthCategoryLevel.OPTIMAL
+            }
+            BiologicalSex.FEMALE -> when {
+                pct < 24.0 -> "Low" to HealthCategoryLevel.LOW
+                pct <= 36.0 -> "Normal" to HealthCategoryLevel.OPTIMAL
+                else -> "Athletic" to HealthCategoryLevel.OPTIMAL
+            }
+        }
     }
 
     private fun computeUsNavyBodyFat(

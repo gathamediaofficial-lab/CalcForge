@@ -26,38 +26,47 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AttachMoney
 import androidx.compose.material.icons.outlined.Biotech
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DeviceThermostat
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ElectricalServices
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Opacity
 import androidx.compose.material.icons.outlined.Power
+import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.RotateRight
 import androidx.compose.material.icons.outlined.Scale
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.SquareFoot
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.TireRepair
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -66,10 +75,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -99,6 +112,8 @@ import com.example.domain.UnitConverterEngine
 import com.example.domain.UnitGroup
 import com.example.ui.components.CalcKeypadButton
 import com.example.ui.components.EditableCursorDisplay
+import com.example.ui.components.MinimalDropdownOption
+import com.example.ui.components.MinimalDropdownSelector
 import com.example.ui.theme.LocalCalcColors
 import com.example.ui.viewmodel.ConverterUiState
 import com.example.ui.viewmodel.UnitPickerTarget
@@ -123,6 +138,15 @@ fun ConverterScreen(
     onClear: () -> Unit,
     onCopyConverted: (String) -> Unit,
     onSendToCalculator: (Double) -> Unit,
+    onOpenRateEditor: () -> Unit,
+    onDismissRateEditor: () -> Unit,
+    onSaveCurrencyRate: (String, Double) -> Unit,
+    onResetCurrencyRates: () -> Unit,
+    onOpenCustomUnitDialog: () -> Unit,
+    onDismissCustomUnitDialog: () -> Unit,
+    onSaveCustomUnit: (String, String, Double, MeasurementUnit) -> Unit,
+    onDeleteCustomUnit: (String) -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var swapCount by remember { mutableIntStateOf(0) }
@@ -135,6 +159,7 @@ fun ConverterScreen(
         label = "swapRotation"
     )
     var categoryDropdownExpanded by remember { mutableStateOf(false) }
+    var moreMenuExpanded by remember { mutableStateOf(false) }
 
     BoxWithConstraints(
         modifier = modifier
@@ -162,23 +187,123 @@ fun ConverterScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
 
-                IconButton(
-                    onClick = onToggleDarkMode,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("converter_theme_toggle")
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Icon(
-                        imageVector = if (isDarkMode) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                        contentDescription = stringResource(R.string.cd_toggle_theme),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    if (state.selectedCategory == UnitCategory.CURRENCY) {
+                        val hasCustom = state.customCurrencyRates.isNotEmpty()
+                        Surface(
+                            onClick = onOpenRateEditor,
+                            shape = RoundedCornerShape(50),
+                            color = if (hasCustom) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                LocalCalcColors.current.sciKeyContainer
+                            },
+                            border = BorderStroke(
+                                1.dp,
+                                if (hasCustom) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("converter_edit_rates_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Tune,
+                                    contentDescription = stringResource(R.string.converter_edit_rates),
+                                    tint = if (hasCustom) MaterialTheme.colorScheme.primary else LocalCalcColors.current.sciKeyContent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.converter_edit_rates),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (hasCustom) MaterialTheme.colorScheme.primary else LocalCalcColors.current.sciKeyContent
+                                )
+                            }
+                        }
+                    }
+
+                    Box {
+                        IconButton(
+                            onClick = { moreMenuExpanded = true },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("converter_more_menu")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.MoreVert,
+                                contentDescription = stringResource(R.string.action_more_options),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = moreMenuExpanded,
+                            onDismissRequest = { moreMenuExpanded = false },
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            if (state.selectedCategory != UnitCategory.TEMPERATURE) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.converter_add_custom_unit)) },
+                                    leadingIcon = {
+                                        Icon(Icons.Outlined.Add, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        moreMenuExpanded = false
+                                        onOpenCustomUnitDialog()
+                                    },
+                                    modifier = Modifier.testTag("converter_add_custom_menu")
+                                )
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            }
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = if (isDarkMode) {
+                                            stringResource(R.string.action_light_mode)
+                                        } else {
+                                            stringResource(R.string.action_dark_mode)
+                                        }
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (isDarkMode) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                                        contentDescription = null
+                                    )
+                                },
+                                onClick = {
+                                    moreMenuExpanded = false
+                                    onToggleDarkMode()
+                                },
+                                modifier = Modifier.testTag("converter_theme_toggle")
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.nav_settings)) },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.Settings, contentDescription = null)
+                                },
+                                onClick = {
+                                    moreMenuExpanded = false
+                                    onOpenSettings()
+                                },
+                                modifier = Modifier.testTag("converter_settings_button")
+                            )
+                        }
+                    }
                 }
             }
 
             // Organized Category Dropdown Menu Selector
             CategoryDropdownSelector(
                 selectedCategory = state.selectedCategory,
+                hasCustomRates = state.customCurrencyRates.isNotEmpty(),
                 expanded = categoryDropdownExpanded,
                 onExpandedChange = { categoryDropdownExpanded = it },
                 onSelectCategory = { cat ->
@@ -276,7 +401,11 @@ fun ConverterScreen(
     }
 
     if (state.pickerTarget != null) {
-        val units = UnitConverterEngine.unitsByCategory[state.selectedCategory].orEmpty()
+        val units = UnitConverterEngine.resolveUnits(
+            category = state.selectedCategory,
+            customCurrencyRates = state.customCurrencyRates,
+            customUnits = state.customUnits
+        )
         val selectedId = if (state.pickerTarget == UnitPickerTarget.FROM) {
             state.fromUnit.id
         } else {
@@ -285,8 +414,37 @@ fun ConverterScreen(
         UnitPickerSheet(
             units = units,
             selectedUnitId = selectedId,
+            allowCustomUnit = state.selectedCategory != UnitCategory.TEMPERATURE,
+            onAddCustomUnit = {
+                onDismissUnitPicker()
+                onOpenCustomUnitDialog()
+            },
+            onDeleteCustomUnit = onDeleteCustomUnit,
             onSelect = onSelectUnit,
             onDismiss = onDismissUnitPicker
+        )
+    }
+
+    if (state.isRateEditorOpen) {
+        CurrencyRatesEditorSheet(
+            customRates = state.customCurrencyRates,
+            onSaveRate = onSaveCurrencyRate,
+            onResetAll = onResetCurrencyRates,
+            onDismiss = onDismissRateEditor
+        )
+    }
+
+    if (state.isCustomUnitDialogOpen && state.selectedCategory != UnitCategory.TEMPERATURE) {
+        val builtInUnits = UnitConverterEngine.resolveUnits(
+            category = state.selectedCategory,
+            customCurrencyRates = state.customCurrencyRates
+        )
+        CustomUnitCreatorDialog(
+            category = state.selectedCategory,
+            referenceUnits = builtInUnits,
+            defaultReference = state.fromUnit.takeIf { !it.isCustom } ?: builtInUnits.first(),
+            onSave = onSaveCustomUnit,
+            onDismiss = onDismissCustomUnitDialog
         )
     }
 }
@@ -294,6 +452,7 @@ fun ConverterScreen(
 @Composable
 private fun CategoryDropdownSelector(
     selectedCategory: UnitCategory,
+    hasCustomRates: Boolean,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
     onSelectCategory: (UnitCategory) -> Unit
@@ -306,7 +465,7 @@ private fun CategoryDropdownSelector(
             onClick = { onExpandedChange(true) },
             shape = RoundedCornerShape(50),
             color = calcColors.displayBackground,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 52.dp)
@@ -349,7 +508,12 @@ private fun CategoryDropdownSelector(
                         )
                         Text(
                             text = if (selectedCategory.isOfflineReference) {
-                                "${selectedCategory.group.displayName} • ${stringResource(R.string.converter_offline_rates_badge)}"
+                                val badge = if (hasCustomRates) {
+                                    stringResource(R.string.converter_custom_rates_badge)
+                                } else {
+                                    stringResource(R.string.converter_offline_rates_badge)
+                                }
+                                "${selectedCategory.group.displayName} • $badge"
                             } else {
                                 "${selectedCategory.group.displayName} • ${UnitConverterEngine.unitsByCategory[selectedCategory]?.size ?: 0} units"
                             },
@@ -668,6 +832,7 @@ private fun ConversionCardsBlock(
             Surface(
                 onClick = onSendToCalculator,
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .heightIn(min = 38.dp)
                     .testTag("converter_send_to_calc"),
                 shape = RoundedCornerShape(50),
@@ -942,6 +1107,9 @@ private fun ConverterNumericKeypad(
 private fun UnitPickerSheet(
     units: List<MeasurementUnit>,
     selectedUnitId: String,
+    allowCustomUnit: Boolean,
+    onAddCustomUnit: () -> Unit,
+    onDeleteCustomUnit: (String) -> Unit,
     onSelect: (MeasurementUnit) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -966,11 +1134,34 @@ private fun UnitPickerSheet(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = stringResource(R.string.converter_select_unit),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = stringResource(R.string.converter_select_unit),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (allowCustomUnit) {
+                    OutlinedButton(
+                        onClick = onAddCustomUnit,
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("unit_picker_add_custom")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(stringResource(R.string.converter_add_custom_unit))
+                    }
+                }
+            }
 
             OutlinedTextField(
                 value = query,
@@ -1012,18 +1203,22 @@ private fun UnitPickerSheet(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 14.dp),
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = unit.name,
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = unit.symbol,
+                                    text = if (unit.isCustom) {
+                                        "${unit.symbol} • ${stringResource(R.string.converter_custom_unit_badge)}"
+                                    } else {
+                                        unit.symbol
+                                    },
                                     style = MaterialTheme.typography.labelLarge,
                                     color = if (isSelected) {
                                         MaterialTheme.colorScheme.primary
@@ -1032,12 +1227,29 @@ private fun UnitPickerSheet(
                                     }
                                 )
                             }
-                            if (isSelected) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Check,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (unit.isCustom) {
+                                    IconButton(
+                                        onClick = { onDeleteCustomUnit(unit.id) },
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .testTag("delete_custom_unit_${unit.id}")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.DeleteOutline,
+                                            contentDescription = stringResource(R.string.cd_delete_custom_unit),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
                             }
                         }
                     }
@@ -1045,6 +1257,100 @@ private fun UnitPickerSheet(
             }
         }
     }
+}
+
+@Composable
+private fun CustomUnitCreatorDialog(
+    category: UnitCategory,
+    referenceUnits: List<MeasurementUnit>,
+    defaultReference: MeasurementUnit,
+    onSave: (String, String, Double, MeasurementUnit) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+    var symbol by remember { mutableStateOf("") }
+    var factorDraft by remember { mutableStateOf("1") }
+    var refUnit by remember(category) { mutableStateOf(defaultReference) }
+    val parsedFactor = factorDraft.toDoubleOrNull()
+    val isValid = name.isNotBlank() && symbol.isNotBlank() &&
+        parsedFactor != null && parsedFactor.isFinite() && parsedFactor > 0.0
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "${stringResource(R.string.converter_add_custom_unit)} (${category.shortName})",
+                style = MaterialTheme.typography.titleLarge
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(stringResource(R.string.converter_unit_name_label)) },
+                    placeholder = { Text(stringResource(R.string.converter_unit_name_hint)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("custom_unit_name_input")
+                )
+                OutlinedTextField(
+                    value = symbol,
+                    onValueChange = { symbol = it },
+                    label = { Text(stringResource(R.string.converter_unit_symbol_label)) },
+                    placeholder = { Text(stringResource(R.string.converter_unit_symbol_hint)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("custom_unit_symbol_input")
+                )
+                OutlinedTextField(
+                    value = factorDraft,
+                    onValueChange = { factorDraft = it },
+                    label = {
+                        val symDisplay = symbol.trim().ifEmpty { "unit" }
+                        Text("1 $symDisplay =")
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("custom_unit_factor_input")
+                )
+                MinimalDropdownSelector(
+                    selectedLabel = "${refUnit.name} (${refUnit.symbol})",
+                    prefix = stringResource(R.string.converter_unit_ref_label),
+                    selectedValue = refUnit,
+                    options = referenceUnits.map { u ->
+                        MinimalDropdownOption(u, "${u.name} (${u.symbol})")
+                    },
+                    onSelect = { refUnit = it },
+                    testTag = "custom_unit_ref_dropdown"
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val f = parsedFactor ?: return@TextButton
+                    onSave(name.trim(), symbol.trim(), f, refUnit)
+                },
+                enabled = isValid,
+                modifier = Modifier.testTag("custom_unit_save_button")
+            ) {
+                Text(stringResource(R.string.converter_unit_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    )
 }
 
 private fun categoryIcon(category: UnitCategory): ImageVector = when (category) {
@@ -1069,4 +1375,232 @@ private fun categoryIcon(category: UnitCategory): ImageVector = when (category) 
     UnitCategory.CONCENTRATION -> Icons.Outlined.Biotech
     UnitCategory.DENSITY -> Icons.Outlined.Opacity
     UnitCategory.VISCOSITY -> Icons.Outlined.WaterDrop
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CurrencyRatesEditorSheet(
+    customRates: Map<String, Double>,
+    onSaveRate: (String, Double) -> Unit,
+    onResetAll: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val currencyUnits = remember {
+        UnitConverterEngine.unitsByCategory[UnitCategory.CURRENCY]
+            .orEmpty()
+            .filter { it.id != "usd" }
+    }
+    var search by remember { mutableStateOf("") }
+    var editingUnit by remember { mutableStateOf<MeasurementUnit?>(null) }
+    var rateDraft by remember { mutableStateOf("") }
+
+    val filteredUnits = remember(currencyUnits, search) {
+        val q = search.trim().lowercase()
+        if (q.isEmpty()) currencyUnits else currencyUnits.filter {
+            it.name.lowercase().contains(q) || it.symbol.lowercase().contains(q)
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.converter_rates_sheet_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.converter_rates_sheet_sub),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                if (customRates.isNotEmpty()) {
+                    Surface(
+                        onClick = onResetAll,
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .heightIn(min = 40.dp)
+                            .testTag("converter_reset_rates")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.RestartAlt,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.converter_reset_rates),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
+            }
+
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                placeholder = { Text(stringResource(R.string.converter_search_units)) },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Outlined.Search,
+                        contentDescription = null
+                    )
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(50),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("currency_rate_search")
+            )
+
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 380.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                items(filteredUnits, key = { it.id }) { unit ->
+                    val defaultRate = UnitConverterEngine.defaultCurrencyRates[unit.id] ?: 1.0
+                    val activeRate = customRates[unit.id] ?: defaultRate
+                    val isCustom = customRates.containsKey(unit.id)
+
+                    Surface(
+                        onClick = {
+                            editingUnit = unit
+                            rateDraft = UnitConverterEngine.formatConvertedValue(activeRate).replace(",", "")
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (isCustom) {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("currency_rate_row_${unit.id}")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = unit.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = if (isCustom) {
+                                        "${unit.symbol} • Custom"
+                                    } else {
+                                        unit.symbol
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isCustom) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "1 USD = ${UnitConverterEngine.formatConvertedValue(activeRate)}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                                Icon(
+                                    imageVector = Icons.Outlined.Edit,
+                                    contentDescription = stringResource(R.string.converter_edit_rates),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    editingUnit?.let { target ->
+        val parsed = rateDraft.toDoubleOrNull()
+        val isValid = parsed != null && parsed.isFinite() && parsed > 0.0
+        AlertDialog(
+            onDismissRequest = { editingUnit = null },
+            title = { Text("${target.name} (${target.symbol})") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(R.string.converter_rate_dialog_prompt),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = rateDraft,
+                        onValueChange = { rateDraft = it },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        label = { Text("1 USD =") },
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("currency_rate_input")
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = isValid,
+                    onClick = {
+                        if (parsed != null && parsed > 0.0) {
+                            onSaveRate(target.id, parsed)
+                            editingUnit = null
+                        }
+                    },
+                    modifier = Modifier.testTag("currency_rate_save")
+                ) {
+                    Text(stringResource(R.string.action_save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingUnit = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
+    }
 }

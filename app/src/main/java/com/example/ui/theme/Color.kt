@@ -4,43 +4,33 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-// --- Precision Obsidian Dark Palette ---
-val ObsidianBackground = Color(0xFF0C0E12)
-val ObsidianSurface = Color(0xFF131720)
-val ObsidianSurfaceVariant = Color(0xFF1A202C)
-val ObsidianSurfaceHigh = Color(0xFF232B3A)
-val ObsidianBorder = Color(0xFF2B3446)
+// --- Pure AMOLED Black Palette (Dark) ---
+val AmoledBackground = Color(0xFF000000)
+val AmoledSurface = Color(0xFF0A0A0A)
+val AmoledSurfaceVariant = Color(0xFF141414)
+val AmoledSurfaceHigh = Color(0xFF1F1F1F)
+val AmoledBorder = Color(0xFF262626)
 
-val AmberPrimary = Color(0xFFFF6B2B)
-val AmberPrimaryLight = Color(0xFFFF8A57)
-val AmberContainerDark = Color(0xFF3E1C0E)
-val CyanSecondary = Color(0xFF22D3EE)
-val CyanContainerDark = Color(0xFF0E2B35)
-val RoseDanger = Color(0xFFFF5277)
-val RoseContainerDark = Color(0xFF3A1520)
-val EmeraldAccent = Color(0xFF10B981)
+val PureWhite = Color(0xFFFFFFFF)
+val ZincLight = Color(0xFFD4D4D8)
+val ZincMutedDark = Color(0xFF8E8E93)
+val EmeraldPositiveDark = Color(0xFF4ADE80)
+val RoseDangerDark = Color(0xFFF87171)
+val RoseContainerDark = Color(0xFF2A1215)
 
-val InkPrimaryDark = Color(0xFFF3F6FA)
-val InkSecondaryDark = Color(0xFF94A3B8)
-val InkTertiaryDark = Color(0xFF64748B)
+// --- Simple Pure White Palette (Light) ---
+val WhiteBackground = Color(0xFFFFFFFF)
+val WhiteSurface = Color(0xFFFFFFFF)
+val WhiteSurfaceVariant = Color(0xFFF4F4F5)
+val WhiteSurfaceHigh = Color(0xFFE4E4E7)
+val WhiteBorder = Color(0xFFE4E4E7)
 
-// --- Matte Ceramic Light Palette ---
-val CeramicBackground = Color(0xFFF3F5F8)
-val CeramicSurface = Color(0xFFFFFFFF)
-val CeramicSurfaceVariant = Color(0xFFE8EDF4)
-val CeramicSurfaceHigh = Color(0xFFDCE3EE)
-val CeramicBorder = Color(0xFFCFD8E6)
-
-val AmberPrimaryOnLight = Color(0xFFE8561A)
-val AmberContainerLight = Color(0xFFFFE5D9)
-val CyanSecondaryOnLight = Color(0xFF0284A8)
-val CyanContainerLight = Color(0xFFD9F5FC)
-val RoseDangerOnLight = Color(0xFFD92D56)
-val RoseContainerLight = Color(0xFFFFE1E8)
-
-val InkPrimaryLight = Color(0xFF0F172A)
-val InkSecondaryLight = Color(0xFF475569)
-val InkTertiaryLight = Color(0xFF64748B)
+val PureBlack = Color(0xFF000000)
+val ZincDark = Color(0xFF3F3F46)
+val ZincMutedLight = Color(0xFF71717A)
+val EmeraldPositiveLight = Color(0xFF16A34A)
+val RoseDangerLight = Color(0xFFDC2626)
+val RoseContainerLight = Color(0xFFFEE2E2)
 
 @Immutable
 data class CalcColors(
@@ -68,51 +58,51 @@ data class CalcColors(
 )
 
 val DarkCalcColors = CalcColors(
-    displayBackground = Color(0xFF11151E),
-    displayBorder = Color(0xFF252E3F),
-    displayGlowPrimary = Color(0x22FF6B2B),
-    displayGlowSecondary = Color(0x1E22D3EE),
-    numKeyContainer = Color(0xFF1A202C),
-    numKeyContent = Color(0xFFF3F6FA),
-    numKeyBorder = Color(0xFF283142),
-    opKeyContainer = Color(0xFF232C3D),
-    opKeyContent = Color(0xFFFF8A57),
-    sciKeyContainer = Color(0xFF11212B),
-    sciKeyContent = Color(0xFF67E8F9),
-    sciKeyActiveContainer = Color(0xFF164E63),
-    sciKeyActiveContent = Color(0xFFECFEFF),
-    clearKeyContainer = Color(0xFF33151F),
-    clearKeyContent = Color(0xFFFF6B8A),
-    equalsKeyContainer = Color(0xFFFF6B2B),
-    equalsKeyContent = Color(0xFFFFFFFF),
-    memChipContainer = Color(0xFF171D28),
-    memChipContent = Color(0xFF94A3B8),
-    positiveAccent = EmeraldAccent,
-    subtleDivider = Color(0xFF1F2736)
+    displayBackground = Color(0xFF000000),
+    displayBorder = Color(0xFF242424),
+    displayGlowPrimary = Color.Transparent,
+    displayGlowSecondary = Color.Transparent,
+    numKeyContainer = Color(0xFF0E0E0E),
+    numKeyContent = PureWhite,
+    numKeyBorder = Color(0xFF222222),
+    opKeyContainer = Color(0xFF1A1A1A),
+    opKeyContent = PureWhite,
+    sciKeyContainer = Color(0xFF0B0B0B),
+    sciKeyContent = ZincLight,
+    sciKeyActiveContainer = PureWhite,
+    sciKeyActiveContent = PureBlack,
+    clearKeyContainer = Color(0xFF1A1214),
+    clearKeyContent = RoseDangerDark,
+    equalsKeyContainer = PureWhite,
+    equalsKeyContent = PureBlack,
+    memChipContainer = Color(0xFF0C0C0C),
+    memChipContent = ZincMutedDark,
+    positiveAccent = EmeraldPositiveDark,
+    subtleDivider = Color(0xFF1E1E1E)
 )
 
 val LightCalcColors = CalcColors(
-    displayBackground = Color(0xFFFFFFFF),
-    displayBorder = Color(0xFFD5DFEC),
-    displayGlowPrimary = Color(0x18E8561A),
-    displayGlowSecondary = Color(0x160284A8),
-    numKeyContainer = Color(0xFFFFFFFF),
-    numKeyContent = Color(0xFF0F172A),
-    numKeyBorder = Color(0xFFDCE4EF),
-    opKeyContainer = Color(0xFFFFEDE5),
-    opKeyContent = Color(0xFFD94A11),
-    sciKeyContainer = Color(0xFFE3F5FA),
-    sciKeyContent = Color(0xFF036988),
-    sciKeyActiveContainer = Color(0xFF0284A8),
-    sciKeyActiveContent = Color(0xFFFFFFFF),
-    clearKeyContainer = Color(0xFFFFE4EA),
-    clearKeyContent = Color(0xFFD92D56),
-    equalsKeyContainer = Color(0xFFE8561A),
-    equalsKeyContent = Color(0xFFFFFFFF),
-    memChipContainer = Color(0xFFEAF0F7),
-    memChipContent = Color(0xFF475569),
-    positiveAccent = Color(0xFF059669),
-    subtleDivider = Color(0xFFE2E8F0)
+    displayBackground = PureWhite,
+    displayBorder = Color(0xFFE4E4E7),
+    displayGlowPrimary = Color.Transparent,
+    displayGlowSecondary = Color.Transparent,
+    numKeyContainer = PureWhite,
+    numKeyContent = PureBlack,
+    numKeyBorder = Color(0xFFE4E4E7),
+    opKeyContainer = Color(0xFFF4F4F5),
+    opKeyContent = PureBlack,
+    sciKeyContainer = Color(0xFFFAFAFA),
+    sciKeyContent = Color(0xFF27272A),
+    sciKeyActiveContainer = PureBlack,
+    sciKeyActiveContent = PureWhite,
+    clearKeyContainer = Color(0xFFFEF2F2),
+    clearKeyContent = RoseDangerLight,
+    equalsKeyContainer = PureBlack,
+    equalsKeyContent = PureWhite,
+    memChipContainer = Color(0xFFFAFAFA),
+    memChipContent = ZincMutedLight,
+    positiveAccent = EmeraldPositiveLight,
+    subtleDivider = Color(0xFFE4E4E7)
 )
 
 val LocalCalcColors = staticCompositionLocalOf { DarkCalcColors }
